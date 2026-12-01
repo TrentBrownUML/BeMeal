@@ -30,7 +30,7 @@ try {
 const outputs = Object.values(stacks)[0];
 if (!outputs) fail('cdk-outputs.json contains no stack outputs.');
 
-const required = ['ApiUrl', 'AppTimezone'];
+const required = ['ApiUrl', 'UserPoolId', 'UserPoolClientId', 'AppTimezone'];
 const missing = required.filter((key) => !outputs[key]);
 if (missing.length > 0) fail(`Missing outputs: ${missing.join(', ')}`);
 

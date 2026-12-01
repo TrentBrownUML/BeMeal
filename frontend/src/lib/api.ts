@@ -49,4 +49,5 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
 export const api = {
   health: () => request<{ ok: boolean; version: string; time: string }>('/health'),
+  me: (token: string) => request<{ userId: string; email: string | null }>('/v1/me', { token }),
 };

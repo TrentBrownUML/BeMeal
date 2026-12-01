@@ -15,3 +15,8 @@ export const healthResponseSchema = z.object({
   version: z.string(),
   time: z.string(),
 });
+
+export const meResponseSchema = z.object({
+  userId: z.string(),
+  email: z.string().nullable(),
+});

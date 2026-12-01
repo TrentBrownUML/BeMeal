@@ -1,8 +1,10 @@
 import { DEFAULT_APP_TIMEZONE } from '@bemeal/shared';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
+import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import * as cdk from 'aws-cdk-lib';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
+import * as cognito from 'aws-cdk-lib/aws-cognito';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import type { Construct } from 'constructs';
@@ -75,6 +77,33 @@ export class BeMealStack extends cdk.Stack {
       ],
     });
 
+    // auth
+    const userPool = new cognito.UserPool(this, 'UserPool', {
+      selfSignUpEnabled: true,
+      signInAliases: { email: true },
+      autoVerify: { email: true },
+      standardAttributes: { email: { required: true, mutable: true } },
+      passwordPolicy: {
+        minLength: 8,
+        requireLowercase: true,
+        requireUppercase: false,
+        requireDigits: true,
+        requireSymbols: false,
+      },
+      accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
+    // Public SPA client
+    const userPoolClient = userPool.addClient('WebClient', {
+      generateSecret: false,
+      authFlows: { userSrp: true, userPassword: true },
+      accessTokenValidity: cdk.Duration.hours(1),
+      idTokenValidity: cdk.Duration.hours(1),
+      refreshTokenValidity: cdk.Duration.days(30),
+      preventUserExistenceErrors: true,
+    });
+
     // backend
     const apiFunction = new NodejsFunction(this, 'ApiFunction', {
       entry: path.join(backendSrc, 'api', 'index.ts'),
@@ -112,10 +141,25 @@ export class BeMealStack extends cdk.Stack {
 
     const integration = new HttpLambdaIntegration('ApiIntegration', apiFunction);
 
+    const jwtAuthorizer = new HttpJwtAuthorizer(
+      'CognitoAuthorizer',
+      `https://cognito-idp.${this.region}.amazonaws.com/${userPool.userPoolId}`,
+      { jwtAudience: [userPoolClient.userPoolClientId] },
+    );
+
+    // Public
     httpApi.addRoutes({
       path: '/health',
       methods: [apigwv2.HttpMethod.GET],
       integration: integration,
+    });
+
+    // Everything under /v1 requires a valid Cognito access token
+    httpApi.addRoutes({
+      path: '/v1/me',
+      methods: [apigwv2.HttpMethod.GET],
+      integration,
+      authorizer: jwtAuthorizer,
     });
 
     // outputs
@@ -123,6 +167,14 @@ export class BeMealStack extends cdk.Stack {
       ApiUrl: {
         value: httpApi.apiEndpoint,
         description: 'BeMeal HTTP API base URL',
+      },
+      UserPoolId: {
+        value: userPool.userPoolId,
+        description: 'Cognito user pool id',
+      },
+      UserPoolClientId: {
+        value: userPoolClient.userPoolClientId,
+        description: 'Cognito SPA client id',
       },
       SiteBucketName: {
         value: siteBucket.bucketName,
