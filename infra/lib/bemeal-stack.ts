@@ -5,6 +5,7 @@ import * as cdk from 'aws-cdk-lib';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
+import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import type { Construct } from 'constructs';
@@ -31,6 +32,30 @@ export class BeMealStack extends cdk.Stack {
       // Make `cdk destroy` clean up instead of failing
       removalPolicy: cdk.RemovalPolicy.DESTROY,
       autoDeleteObjects: true,
+    });
+
+    // data
+    const table = new dynamodb.Table(this, 'Table', {
+      partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
+    // GSI1 = today's feed, partitioned by date + slot.
+    table.addGlobalSecondaryIndex({
+      indexName: 'gsi1',
+      partitionKey: { name: 'gsi1pk', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'gsi1sk', type: dynamodb.AttributeType.STRING },
+      projectionType: dynamodb.ProjectionType.ALL,
+    });
+
+    // GSI2 = one user's meals for one day.
+    table.addGlobalSecondaryIndex({
+      indexName: 'gsi2',
+      partitionKey: { name: 'gsi2pk', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'gsi2sk', type: dynamodb.AttributeType.STRING },
+      projectionType: dynamodb.ProjectionType.ALL,
     });
 
     // frontend
@@ -114,6 +139,7 @@ export class BeMealStack extends cdk.Stack {
       timeout: cdk.Duration.seconds(10),
       description: 'BeMeal HTTP API',
       environment: {
+        TABLE_NAME: table.tableName,
         APP_TIMEZONE: appTimezone,
       },
       bundling: {
@@ -140,6 +166,8 @@ export class BeMealStack extends cdk.Stack {
     });
 
     const integration = new HttpLambdaIntegration('ApiIntegration', apiFunction);
+
+    table.grantReadWriteData(apiFunction);
 
     const jwtAuthorizer = new HttpJwtAuthorizer(
       'CognitoAuthorizer',
@@ -175,6 +203,10 @@ export class BeMealStack extends cdk.Stack {
       UserPoolClientId: {
         value: userPoolClient.userPoolClientId,
         description: 'Cognito SPA client id',
+      },
+      TableName: {
+        value: table.tableName,
+        description: 'DynamoDB single table',
       },
       SiteBucketName: {
         value: siteBucket.bucketName,

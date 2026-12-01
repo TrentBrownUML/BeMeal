@@ -6,6 +6,7 @@ function env(name: string, fallback: string): string {
 
 // Env is injected by the CDK stack. This fallback is for `vitest` and local scripts.
 export const config = {
+  tableName: env('TABLE_NAME', 'BeMeal'),
   appTimezone: env('APP_TIMEZONE', DEFAULT_APP_TIMEZONE),
   allowedOrigins: env('ALLOWED_ORIGINS', 'http://localhost:5173,http://localhost:4173')
     .split(',')
