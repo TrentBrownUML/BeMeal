@@ -1,0 +1,151 @@
+import { DEFAULT_APP_TIMEZONE } from '@bemeal/shared';
+import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
+import * as cdk from 'aws-cdk-lib';
+import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
+import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
+import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+import type { Construct } from 'constructs';
+import path from 'path';
+import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
+
+export interface BeMealStackProps extends cdk.StackProps {
+    envName: string;
+    appTimezone?: string;
+}
+
+export class BeMealStack extends cdk.Stack {
+    constructor(scope: Construct, id: string, props: BeMealStackProps) {
+        super(scope, id, props);
+
+        const appTimezone = props.appTimezone ?? DEFAULT_APP_TIMEZONE;
+        const backendSrc = path.join(import.meta.dirname, '..', '..', 'backend', 'src');
+        
+        // Storage
+        const siteBucket = new s3.Bucket(this, 'SiteBucket', {
+            blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+            encryption: s3.BucketEncryption.S3_MANAGED,
+            enforceSSL: true,
+            // Make `cdk destroy` clean up instead of failing
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+            autoDeleteObjects: true,
+        })
+
+        // frontend
+        const siteOrigin = origins.S3BucketOrigin.withOriginAccessControl(siteBucket);
+
+        const securityHeaders = new cloudfront.ResponseHeadersPolicy(this, 'SecurityHeaders', {
+        securityHeadersBehavior: {
+            strictTransportSecurity: {
+            accessControlMaxAge: cdk.Duration.days(365),
+            override: true,
+            },
+            contentTypeOptions: { override: true },
+            frameOptions: { frameOption: cloudfront.HeadersFrameOption.DENY, override: true },
+            referrerPolicy: {
+            referrerPolicy: cloudfront.HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN,
+            override: true,
+            },
+        },
+        });
+
+        const distribution = new cloudfront.Distribution(this, 'SiteDistribution', {
+            defaultRootObject: 'index.html',
+            priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
+            defaultBehavior: {
+                origin: siteOrigin,
+                viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+                cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
+                responseHeadersPolicy: securityHeaders,
+            },
+            // Unknown paths need to render the app to avoid SPA issues
+            errorResponses: [{
+                httpStatus: 403,
+                responseHttpStatus: 200,
+                responsePagePath: '/index.html',
+                ttl: cdk.Duration.seconds(0),
+            }, {
+                httpStatus: 404,
+                responseHttpStatus: 200,
+                responsePagePath: '/index.html',
+                ttl: cdk.Duration.seconds(0),
+            }],
+        });
+
+        // backend
+        const apiFunction = new NodejsFunction(this, 'ApiFunction', {
+            entry: path.join(backendSrc, 'api', 'index.ts'),
+            handler: 'handler',
+            runtime: cdk.aws_lambda.Runtime.NODEJS_22_X,
+            architecture: cdk.aws_lambda.Architecture.ARM_64,
+            memorySize: 512,
+            timeout: cdk.Duration.seconds(10),
+            description: 'BeMeal HTTP API',
+            environment: {
+                APP_TIMEZONE: appTimezone,
+            },
+            bundling: {
+                minify: true,
+                sourceMap: true,
+                target: 'node22',
+            },
+        })
+
+        const httpApi = new apigwv2.HttpApi(this, 'HttpApi', {
+            apiName: 'BeMealApi',
+            description: 'BeMeal API',
+            corsPreflight: {
+                allowOrigins: [
+                    `https://${distribution.distributionDomainName}`,
+                    'http://localhost:5173',
+                    'http://localhost:4173',
+                ],
+                allowMethods: [
+                    apigwv2.CorsHttpMethod.ANY
+                ],
+                allowHeaders: [
+                    'authorization',
+                    'content-type',
+                ],
+                // TODO: Reduce once development slows
+                maxAge: cdk.Duration.hours(1),
+            },
+        });
+
+        const integration = new HttpLambdaIntegration('ApiIntegration', apiFunction);
+
+        httpApi.addRoutes({
+            path: '/health',
+            methods: [apigwv2.HttpMethod.GET],
+            integration: integration,
+        });
+
+        // outputs
+        const outputs: Record<string, { value: string, description?: string }> = {
+            ApiUrl: {
+                value: httpApi.apiEndpoint,
+                description: 'BeMeal HTTP API base URL',
+            },
+            SiteBucketName: {
+                value: siteBucket.bucketName,
+                description: 'BeMeal SPA S3 bucket name',
+            },
+            DistributionId: {
+                value: distribution.distributionId,
+                description: 'BeMeal SPA CloudFront distribution ID',
+            },
+            SiteUrl: {
+                value: `https://${distribution.distributionDomainName}`,
+                description: 'BeMeal CloudFront URL',
+            },
+            AppTimezone: {
+                value: appTimezone,
+                description: 'Timezone used internally throughout BeMeal',
+            },
+        };
+
+        for (const [key, output] of Object.entries(outputs)) {
+            new cdk.CfnOutput(this, key, output);
+        }
+    }
+}
