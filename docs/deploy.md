@@ -13,7 +13,6 @@ cd infra
 npx cdk bootstrap "aws://$CDK_DEFAULT_ACCOUNT/$AWS_REGION"
 ```
 
-
 ## 2. First manual deploy
 
 ```bash
