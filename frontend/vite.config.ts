@@ -13,4 +13,7 @@ export default defineConfig({
   // Linked workspace package ships TypeScript source; let Vite transpile it.
   optimizeDeps: { exclude: ['@bemeal/shared'] },
   build: { sourcemap: true },
+  define: {
+    global: 'globalThis',
+  }
 });

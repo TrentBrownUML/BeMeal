@@ -13,6 +13,7 @@
     "@bemeal/shared": "*",
     "@radix-ui/react-slot": "^1.5.0",
     "@tanstack/react-query": "^5.108.4",
+    "amazon-cognito-identity-js": "^6.3.22",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "react": "^19.3.1",
