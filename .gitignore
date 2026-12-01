@@ -1,5 +1,8 @@
 node_modules/
 dist/
+coverage/
+cdk.out/
+cdk-outputs.json
 
 # local config
 .env
