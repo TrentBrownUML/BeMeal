@@ -40,7 +40,7 @@ jobs:
 
       - name: Build frontend against the deployed API
         run: |
-          npm run env:frontend -- --out .env.production
+          npm run env:frontend -- --out frontend/.env.production
           npm run build
 
       - name: Publish SPA
