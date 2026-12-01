@@ -1,0 +1,67 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: GitHub Actions deployment user for BeMeal (JM 2026 Fall)
+
+Parameters:
+  EnvName:
+    Type: String
+    Default: dev
+    Description: Environment name used in the SPA bucket prefix
+  BootstrapQualifier:
+    Type: String
+    Default: hnb659fds
+    Description: CDK bootstrap qualifier (the default for `cdk bootstrap`)
+
+Resources:
+  DeployUser:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: bemeal-github-deploy
+      Policies:
+        - PolicyName: BeMealGitHubDeploy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              # CDK assumes these bootstrap roles for deployment and asset publishing.
+              - Sid: AssumeCdkBootstrapRoles
+                Effect: Allow
+                Action: sts:AssumeRole
+                Resource:
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-${BootstrapQualifier}-deploy-role-${AWS::AccountId}-${AWS::Region}
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-${BootstrapQualifier}-file-publishing-role-${AWS::AccountId}-${AWS::Region}
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-${BootstrapQualifier}-image-publishing-role-${AWS::AccountId}-${AWS::Region}
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-${BootstrapQualifier}-lookup-role-${AWS::AccountId}-${AWS::Region}
+
+              - Sid: ReadCdkBootstrapVersion
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/cdk-bootstrap/${BootstrapQualifier}/version
+
+              # Since we run `aws s3 sync` against the SPA bucket
+              - Sid: ListSiteBucket
+                Effect: Allow
+                Action:
+                  - s3:ListBucket
+                  - s3:GetBucketLocation
+                  - s3:ListBucketMultipartUploads
+                Resource: !Sub arn:${AWS::Partition}:s3:::bemeal-${EnvName}-sitebucket*
+
+              - Sid: PublishSiteObjects
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                  - s3:AbortMultipartUpload
+                  - s3:ListMultipartUploadParts
+                Resource: !Sub arn:${AWS::Partition}:s3:::bemeal-${EnvName}-sitebucket*/*
+
+              # CloudFront has no per-distribution name, so this covers the account's distributions
+              - Sid: InvalidateSite
+                Effect: Allow
+                Action: cloudfront:CreateInvalidation
+                Resource: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/*
+
+Outputs:
+  UserName:
+    Description: IAM user the deploy workflow authenticates as
+    Value: !Ref DeployUser
