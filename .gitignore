@@ -18,3 +18,5 @@ cdk-outputs.json
 # logs
 *.log
 npm-debug.log*
+
+ignore/
