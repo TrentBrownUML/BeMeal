@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
+import type { MealAnalysis } from '@bemeal/shared';
 import { ddb } from '../lib/dynamo';
 import {
   FeedLockedError,
   MealNotFoundError,
   SlotTakenError,
+  claimMealForAnalysis,
   createMeal,
   getFeed,
   getMeal,
@@ -11,6 +14,7 @@ import {
   isDayUnlocked,
   listFeed,
   listUserDayMeals,
+  saveMealAnalysis,
 } from './index';
 
 interface MockCommand {
@@ -19,7 +23,8 @@ interface MockCommand {
     Key?: Record<string, string>;
     IndexName?: string;
     ConsistentRead?: boolean;
-    ExpressionAttributeValues?: Record<string, string>;
+    ConditionExpression?: string;
+    ExpressionAttributeValues?: Record<string, unknown>;
     TransactItems?: Array<{
       Put?: { Item?: Record<string, unknown>; ConditionExpression?: string };
     }>;
@@ -191,5 +196,49 @@ describe('meal repository', () => {
     await expect(
       createMeal({ userId: 'user-1', mealDate: '2026-12-01', slot: 'lunch' }),
     ).rejects.toBeInstanceOf(SlotTakenError);
+  });
+
+  it('claims a meal for analysis only while it exists and is not in progress', async () => {
+    const send = mockSend(() => ({}));
+
+    await expect(claimMealForAnalysis('meal-1')).resolves.toBe(true);
+
+    const command = firstCommand(send);
+    expect(command.input.ConditionExpression).toContain('attribute_exists(#mealId)');
+    expect(command.input.ConditionExpression).toContain('attribute_not_exists(#analysisStatus)');
+    expect(command.input.ExpressionAttributeValues).toMatchObject({
+      ':analysisStatus_u0': 'in_progress',
+      ':analysisStatus0': 'pending',
+      ':analysisStatus1': 'failed',
+    });
+  });
+
+  it('skips a meal that another worker already claimed', async () => {
+    mockSend(() => {
+      throw new ConditionalCheckFailedException({ message: 'condition failed', $metadata: {} });
+    });
+
+    await expect(claimMealForAnalysis('meal-1')).resolves.toBe(false);
+  });
+
+  it('saves the analysis and marks the meal complete', async () => {
+    const send = mockSend(() => ({}));
+    const analysis: MealAnalysis = {
+      dishName: 'Tacos',
+      cuisine: 'Mexican',
+      mealSlotGuess: 'lunch',
+      caloriesEstimate: 500,
+      tags: ['tacos'],
+      suggestion: 'Add salsa',
+      confidence: 0.9,
+      model: 'mock',
+    };
+
+    await saveMealAnalysis('meal-1', analysis);
+
+    expect(firstCommand(send).input.ExpressionAttributeValues).toMatchObject({
+      ':analysis_u0': analysis,
+      ':analysisStatus_u0': 'complete',
+    });
   });
 });

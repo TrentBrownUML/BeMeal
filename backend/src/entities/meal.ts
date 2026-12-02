@@ -39,6 +39,9 @@ export const MealEntity = new Entity(
         required: true,
         default: 'pending',
       },
+      // Written by the image worker once Bedrock has described the photo.
+      analysis: { type: 'any', required: false },
+      analyzedAt: { type: 'string', required: false },
     },
     indexes: {
       primary: {

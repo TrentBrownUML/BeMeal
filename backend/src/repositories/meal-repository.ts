@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { MEAL_SLOTS, mealSchema, type Meal, type MealSlot } from '@bemeal/shared';
+import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
+import {
+  MEAL_SLOTS,
+  mealSchema,
+  type Meal,
+  type MealAnalysis,
+  type MealSlot,
+} from '@bemeal/shared';
 import { Bemeal, DayEntity, MealEntity } from '../entities';
 import { mealImageKey } from '../lib/images';
 import { FeedLockedError, MealNotFoundError, SlotTakenError } from './errors';
@@ -22,6 +29,18 @@ const byCreatedAt = (a: Meal, b: Meal): number => a.createdAt.localeCompare(b.cr
 const toMeal = (item: unknown): Meal => mealSchema.parse(item);
 
 /**
+ * ElectroDB wraps DynamoDB failures, so the conditional-check error may be the
+ * cause rather than the thrown error itself.
+ */
+const isConditionalCheckFailure = (error: unknown): boolean => {
+  if (error instanceof ConditionalCheckFailedException) return true;
+  if (error instanceof Error && error.cause !== undefined) {
+    return isConditionalCheckFailure(error.cause);
+  }
+  return false;
+};
+
+/**
  * Strongly consistent read. Handlers that just wrote a meal should see it.
  * Feed queries via GSIs remain eventually consistent by DynamoDB's contract.
  */
@@ -34,6 +53,44 @@ export async function getRequiredMeal(mealId: string): Promise<Meal> {
   const meal = await getMeal(mealId);
   if (!meal) throw new MealNotFoundError(mealId);
   return meal;
+}
+
+/**
+ * Take ownership of an analysis job. Returns false when the meal is missing or
+ * already being worked on, which is the normal case for redelivered SQS
+ * messages. The conditional write is what keeps a duplicated event from paying
+ * for Bedrock twice.
+ */
+export async function claimMealForAnalysis(mealId: string): Promise<boolean> {
+  try {
+    await MealEntity.update({ mealId })
+      .set({ analysisStatus: 'in_progress' })
+      .where(({ mealId, analysisStatus }, { eq, exists, notExists }) =>
+        [
+          exists(mealId),
+          `(${[
+            notExists(analysisStatus),
+            eq(analysisStatus, 'pending'),
+            eq(analysisStatus, 'failed'),
+          ].join(' OR ')})`,
+        ].join(' AND '),
+      )
+      .go();
+    return true;
+  } catch (error) {
+    if (isConditionalCheckFailure(error)) return false;
+    throw error;
+  }
+}
+
+export async function saveMealAnalysis(mealId: string, analysis: MealAnalysis): Promise<void> {
+  await MealEntity.update({ mealId })
+    .set({
+      analysis,
+      analysisStatus: 'complete',
+      analyzedAt: new Date().toISOString(),
+    })
+    .go();
 }
 
 /** One user's meals for one day, oldest first. */

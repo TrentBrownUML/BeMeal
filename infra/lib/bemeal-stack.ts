@@ -6,8 +6,13 @@ import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
+import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as s3n from 'aws-cdk-lib/aws-s3-notifications';
+import * as sqs from 'aws-cdk-lib/aws-sqs';
 import type { Construct } from 'constructs';
 import path from 'path';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
@@ -15,6 +20,7 @@ import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations
 export interface BeMealStackProps extends cdk.StackProps {
   envName: string;
   appTimezone?: string;
+  bedrockModelId?: string;
 }
 
 export class BeMealStack extends cdk.Stack {
@@ -22,6 +28,7 @@ export class BeMealStack extends cdk.Stack {
     super(scope, id, props);
 
     const appTimezone = props.appTimezone ?? DEFAULT_APP_TIMEZONE;
+    const bedrockModelId = props.bedrockModelId ?? 'amazon.nova-lite-v1:0';
     const backendSrc = path.join(import.meta.dirname, '..', '..', 'backend', 'src');
 
     // Storage
@@ -32,6 +39,31 @@ export class BeMealStack extends cdk.Stack {
       // Make `cdk destroy` clean up instead of failing
       removalPolicy: cdk.RemovalPolicy.DESTROY,
       autoDeleteObjects: true,
+    });
+
+    // Meal photos live in their own bucket and are served through CloudFront.
+    const imagesBucket = new s3.Bucket(this, 'ImagesBucket', {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      enforceSSL: true,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+      lifecycleRules: [
+        {
+          id: 'abort-incomplete-uploads',
+          abortIncompleteMultipartUploadAfter: cdk.Duration.days(1),
+        },
+      ],
+      // Presigned PUTs carry their own auth, so a wildcard origin is acceptable for the
+      // class project. Tighten to the CloudFront domain once you own a custom domain.
+      cors: [
+        {
+          allowedMethods: [s3.HttpMethods.PUT, s3.HttpMethods.GET, s3.HttpMethods.HEAD],
+          allowedOrigins: ['*'],
+          allowedHeaders: ['*'],
+          maxAge: 3000,
+        },
+      ],
     });
 
     // data
@@ -60,6 +92,7 @@ export class BeMealStack extends cdk.Stack {
 
     // frontend
     const siteOrigin = origins.S3BucketOrigin.withOriginAccessControl(siteBucket);
+    const imagesOrigin = origins.S3BucketOrigin.withOriginAccessControl(imagesBucket);
 
     const securityHeaders = new cloudfront.ResponseHeadersPolicy(this, 'SecurityHeaders', {
       securityHeadersBehavior: {
@@ -84,6 +117,15 @@ export class BeMealStack extends cdk.Stack {
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
         responseHeadersPolicy: securityHeaders,
+      },
+      additionalBehaviors: {
+        // Image keys live at s3://<images>/meals/... and are served at /meals/... .
+        '/meals/*': {
+          origin: imagesOrigin,
+          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
+          allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD,
+        },
       },
       // Unknown paths need to render the app to avoid SPA issues
       errorResponses: [
@@ -129,6 +171,57 @@ export class BeMealStack extends cdk.Stack {
       preventUserExistenceErrors: true,
     });
 
+    // analysis pipeline
+    const analysisDlq = new sqs.Queue(this, 'AnalysisDlq', {
+      retentionPeriod: cdk.Duration.days(14),
+    });
+
+    const analysisQueue = new sqs.Queue(this, 'AnalysisQueue', {
+      encryption: sqs.QueueEncryption.SQS_MANAGED,
+      // >= 6x the worker timeout.
+      visibilityTimeout: cdk.Duration.minutes(6),
+      deadLetterQueue: { queue: analysisDlq, maxReceiveCount: 3 },
+    });
+
+    imagesBucket.addEventNotification(
+      s3.EventType.OBJECT_CREATED,
+      new s3n.SqsDestination(analysisQueue),
+      { prefix: 'meals/' },
+    );
+
+    const analysisWorker = new NodejsFunction(this, 'AnalysisWorker', {
+      entry: path.join(backendSrc, 'worker', 'index.ts'),
+      handler: 'handler',
+      runtime: lambda.Runtime.NODEJS_22_X,
+      architecture: lambda.Architecture.ARM_64,
+      memorySize: 512,
+      timeout: cdk.Duration.seconds(60),
+      description: 'Consumes meal image events and writes analysis back to DynamoDB',
+      environment: {
+        TABLE_NAME: table.tableName,
+        BEDROCK_MODEL_ID: bedrockModelId,
+      },
+      bundling: { minify: true, sourceMap: true, target: 'node22' },
+    });
+
+    table.grantReadWriteData(analysisWorker);
+    imagesBucket.grantRead(analysisWorker);
+    analysisQueue.grantConsumeMessages(analysisWorker);
+    analysisWorker.addEventSource(
+      new SqsEventSource(analysisQueue, { batchSize: 5, reportBatchItemFailures: true }),
+    );
+
+    // Foundation-model ARNs are account-less. If you switch to a cross-region
+    // inference profile, grant on the profile ARN instead.
+    analysisWorker.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['bedrock:InvokeModel'],
+        resources: [
+          `arn:${this.partition}:bedrock:${this.region}::foundation-model/${bedrockModelId}`,
+        ],
+      }),
+    );
+
     // backend
     const apiFunction = new NodejsFunction(this, 'ApiFunction', {
       entry: path.join(backendSrc, 'api', 'index.ts'),
@@ -140,7 +233,15 @@ export class BeMealStack extends cdk.Stack {
       description: 'BeMeal HTTP API',
       environment: {
         TABLE_NAME: table.tableName,
+        IMAGE_BUCKET: imagesBucket.bucketName,
+        IMAGE_BASE_URL: `https://${distribution.distributionDomainName}`,
         APP_TIMEZONE: appTimezone,
+        MAX_MEALS_PER_DAY: '3',
+        ALLOWED_ORIGINS: [
+          `https://${distribution.distributionDomainName}`,
+          'http://localhost:5173',
+          'http://localhost:4173',
+        ].join(','),
       },
       bundling: {
         minify: true,
@@ -168,6 +269,8 @@ export class BeMealStack extends cdk.Stack {
     const integration = new HttpLambdaIntegration('ApiIntegration', apiFunction);
 
     table.grantReadWriteData(apiFunction);
+    imagesBucket.grantPut(apiFunction);
+    imagesBucket.grantRead(apiFunction);
 
     const jwtAuthorizer = new HttpJwtAuthorizer(
       'CognitoAuthorizer',
@@ -220,9 +323,17 @@ export class BeMealStack extends cdk.Stack {
         value: `https://${distribution.distributionDomainName}`,
         description: 'BeMeal CloudFront URL',
       },
+      ImageBaseUrl: {
+        value: `https://${distribution.distributionDomainName}`,
+        description: 'Prefix for meal image keys',
+      },
       AppTimezone: {
         value: appTimezone,
         description: 'Timezone used internally throughout BeMeal',
+      },
+      AnalysisQueueUrl: {
+        value: analysisQueue.queueUrl,
+        description: 'SQS analysis queue',
       },
     };
 
