@@ -1,7 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { LockKeyhole, MoreHorizontal, ShieldBan, UserMinus, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
 import { ProfileHeader } from '@/components/ProfileHeader';
@@ -23,6 +30,12 @@ export function UserProfilePage() {
   const [confirmingBlock, setConfirmingBlock] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState('');
+
+  useEffect(() => {
+    if (!confirmingBlock) return;
+    const timer = window.setTimeout(() => setConfirmingBlock(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [confirmingBlock]);
 
   if (profile.isPending) {
     return (
@@ -118,33 +131,44 @@ export function UserProfilePage() {
               )}
             </Button>
 
-            <details className="relative">
-              <summary className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-xl bg-black/15 px-3 text-sm font-semibold text-white/90 marker:content-none">
-                <MoreHorizontal className="size-4" />
-                More
-              </summary>
-              <div className="absolute left-0 top-11 z-20 w-52 overflow-hidden rounded-xl border border-border/70 bg-card text-foreground shadow-lift">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  onClick={() => void onToggleBlock()}
-                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium transition active:bg-destructive/5"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-black/15 px-3 text-sm font-semibold text-white/90 transition active:scale-[0.97]"
+                >
+                  <MoreHorizontal className="size-4" />
+                  More
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-52">
+                <DropdownMenuItem
+                  onSelect={(event) => {
+                    // Keep the menu open for the second, confirming tap.
+                    if (!confirmingBlock) {
+                      event.preventDefault();
+                      setConfirmingBlock(true);
+                      return;
+                    }
+                    void onToggleBlock();
+                  }}
+                  className={confirmingBlock ? 'text-destructive' : undefined}
                 >
                   <ShieldBan className="size-4 text-destructive" />
                   {confirmingBlock ? 'Tap again to block' : 'Block account'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => {
                     setReporting(true);
                     setConfirmingBlock(false);
                   }}
-                  className="flex w-full items-center gap-2 border-t border-border/60 px-3 py-2.5 text-left text-sm font-medium transition active:bg-accent/50"
                 >
                   <LockKeyhole className="size-4 text-muted-foreground" />
                   Report account
-                </button>
-              </div>
-            </details>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </>
         }
       />
