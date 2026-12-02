@@ -325,7 +325,7 @@ export class BeMealStack extends cdk.Stack {
       { path: '/v1/meals', methods: [apigwv2.HttpMethod.POST] },
       {
         path: '/v1/meals/{mealId}',
-        methods: [apigwv2.HttpMethod.PATCH, apigwv2.HttpMethod.DELETE],
+        methods: [apigwv2.HttpMethod.GET, apigwv2.HttpMethod.PATCH, apigwv2.HttpMethod.DELETE],
       },
       { path: '/v1/meals/{mealId}/complete', methods: [apigwv2.HttpMethod.POST] },
       {

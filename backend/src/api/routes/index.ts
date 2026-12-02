@@ -4,6 +4,7 @@ import { blockRoute, blockedListRoute, unblockRoute } from './block';
 import { completeMealRoute } from './complete-meal';
 import { createMealRoute } from './create-meal';
 import { feedRoute, friendsFeedRoute, popularFeedRoute } from './feed';
+import { getMealRoute } from './get-meal';
 import {
   acceptFollowRequestRoute,
   declineFollowRequestRoute,
@@ -46,6 +47,7 @@ export const routes: Record<string, RouteHandler> = {
   'DELETE /v1/users/{handle}/block': unblockRoute,
   'POST /v1/reports': reportRoute,
   'POST /v1/meals': createMealRoute,
+  'GET /v1/meals/{mealId}': getMealRoute,
   'PATCH /v1/meals/{mealId}': updateMealRoute,
   'DELETE /v1/meals/{mealId}': deleteMealRoute,
   'POST /v1/meals/{mealId}/complete': completeMealRoute,

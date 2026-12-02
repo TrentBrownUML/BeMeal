@@ -10,7 +10,13 @@ import { getBlockSets } from './block-repository';
 import { FeedLockedError } from './errors';
 import { listFollowingIds } from './follow-repository';
 import { likedMealIdsFor } from './like-repository';
-import { isDayUnlocked, listFeed, listLikedMealIds, listUserTimeline } from './meal-repository';
+import {
+  getMeal,
+  isDayUnlocked,
+  listFeed,
+  listLikedMealIds,
+  listUserTimeline,
+} from './meal-repository';
 import { listProfiles, type ProfileRecord } from './profile-repository';
 
 interface ViewerContext {
@@ -164,6 +170,23 @@ export async function canViewMealForUser(viewerId: string, meal: Meal): Promise<
     blockedByMe: blocks.blockedByMe,
     blockingMe: blocks.blockingMe,
   });
+}
+
+/**
+ * One plate as a specific viewer sees it. Returns null for missing plates and
+ * for plates the viewer is not allowed to see, so routes can answer both with a
+ * single 404 and avoid leaking whether a private plate exists.
+ */
+export async function getMealForViewer(viewerId: string, mealId: string): Promise<FeedMeal | null> {
+  const meal = await getMeal(mealId);
+  if (!meal || !(await canViewMealForUser(viewerId, meal))) return null;
+
+  const [authors, liked] = await Promise.all([
+    listProfiles([meal.userId]),
+    likedMealIdsFor(viewerId, [meal.mealId]),
+  ]);
+  const [presented] = await presentMeals([meal], authors, liked);
+  return presented ?? null;
 }
 
 /** A profile grid. Private accounts return no plates unless the viewer follows. */

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MEAL_AUDIENCES } from './constants';
-import { feedMealSchema, isoDateSchema, mealSchema, mealSlotSchema } from './meal';
+import { feedMealSchema, isoDateSchema, mealSlotSchema } from './meal';
 import { userProfileSchema } from './profile';
 
 // Every non-2xx response uses this envelope
@@ -56,8 +56,9 @@ export const updateMealRequestSchema = z.object({
 export type UpdateMealRequest = z.infer<typeof updateMealRequestSchema>;
 
 export const mealResponseSchema = z.object({
-  meal: mealSchema,
+  meal: feedMealSchema,
 });
+export type MealResponse = z.infer<typeof mealResponseSchema>;
 
 export const userMealsResponseSchema = z.object({
   // True when the profile is private and the viewer is not an accepted follower.

@@ -2,10 +2,14 @@ import { updateMealRequestSchema } from '@bemeal/shared';
 import { getAuthContext } from '../../lib/auth';
 import { HttpError, json, parseJsonBody } from '../../lib/http';
 import type { RouteHandler } from '../../lib/types';
-import { MealNotFoundError, deleteMeal, getRequiredMeal, updateMeal } from '../../repositories';
-import { signedImageUrl } from '../../lib/signed-url';
-import { toProfileSummary } from '../../lib/profile-view';
-import { getRequiredUserProfile } from '../../repositories';
+import {
+  MealNotFoundError,
+  deleteMeal,
+  getMealForViewer,
+  getRequiredMeal,
+  getRequiredUserProfile,
+  updateMeal,
+} from '../../repositories';
 
 export const updateMealRoute: RouteHandler = async (event) => {
   const auth = getAuthContext(event);
@@ -24,15 +28,9 @@ export const updateMealRoute: RouteHandler = async (event) => {
       ...(body.caption !== undefined ? { caption: body.caption } : {}),
       ...(audience !== undefined ? { audience } : {}),
     });
-    const author = await getRequiredUserProfile(updated.userId);
-    return json(200, {
-      meal: {
-        ...updated,
-        imageUrl: (await signedImageUrl(updated.imageKey)) ?? '',
-        author: await toProfileSummary(author),
-        likedByMe: false,
-      },
-    });
+    const presented = await getMealForViewer(auth.userId, updated.mealId);
+    if (!presented) throw new MealNotFoundError(mealId);
+    return json(200, { meal: presented });
   } catch (error) {
     if (error instanceof MealNotFoundError) {
       throw new HttpError(404, 'meal_not_found', error.message);
