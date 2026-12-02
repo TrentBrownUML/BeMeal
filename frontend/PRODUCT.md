@@ -62,6 +62,9 @@ Confirmed, implemented capabilities:
   counts. Accounts are public by default and can be private.
 - Per-plate audience: everyone or friends-only. Private accounts are forced to
   friends-only.
+- Plate detail: tapping a plate in any profile grid opens the full photo, caption,
+  analysis, likes, and author. Your own plates can be edited (caption, audience) or
+  deleted from the detail view; your profile grid also has a compact list view.
 - Follow graph with requests for private accounts; "friends" means accepted follows.
 - Two feeds: Friends (today's plates from accepted follows plus your own) and
   Popular (today's public plates ranked by likes). Both newest-first where order is
