@@ -8,8 +8,8 @@ import {
   SlotTakenError,
   claimMealForAnalysis,
   createMeal,
-  getFeed,
   getMeal,
+  getFriendsFeed,
   getRequiredMeal,
   isDayUnlocked,
   listFeed,
@@ -45,28 +45,6 @@ const mealItem = (overrides: Record<string, unknown> = {}): Record<string, unkno
   analysisStatus: 'pending',
   ...overrides,
 });
-
-const likeItem = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
-  pk: 'MEAL#lunch-meal',
-  sk: 'USER#user-1',
-  __edb_e__: 'like',
-  __edb_v__: '1',
-  mealId: 'lunch-meal',
-  userId: 'user-1',
-  mealDate: '2026-12-01',
-  createdAt: '2026-12-01T12:05:00.000Z',
-  ...overrides,
-});
-
-const dayItem = {
-  pk: 'USER#user-1',
-  sk: 'DAY#2026-12-01',
-  __edb_e__: 'day',
-  __edb_v__: '1',
-  userId: 'user-1',
-  mealDate: '2026-12-01',
-  unlockedAt: '2026-12-01T12:00:00.000Z',
-};
 
 const mockSend = (handler: (command: MockCommand) => unknown) =>
   vi
@@ -122,7 +100,7 @@ describe('meal repository', () => {
     expect(firstCommand(send).input.ConsistentRead).toBe(true);
   });
 
-  it('merges the three slot queries chronologically', async () => {
+  it('merges the three slot queries newest first', async () => {
     const send = mockSend((command) => {
       const pk = command.input.ExpressionAttributeValues?.[':pk'];
       if (pk === 'FEED#2026-12-01#breakfast') {
@@ -152,11 +130,11 @@ describe('meal repository', () => {
 
     const meals = await listFeed('2026-12-01');
 
-    expect(meals.map((meal) => meal.mealId)).toEqual(['breakfast-meal', 'lunch-meal']);
+    expect(meals.map((meal) => meal.mealId)).toEqual(['lunch-meal', 'breakfast-meal']);
     expect(send).toHaveBeenCalledTimes(3);
   });
 
-  it('sorts a user-day query oldest first', async () => {
+  it('sorts a user-day query newest first', async () => {
     mockSend(() => ({
       Items: [
         mealItem({ mealId: 'later', createdAt: '2026-12-01T12:00:00.000Z' }),
@@ -166,55 +144,13 @@ describe('meal repository', () => {
 
     const meals = await listUserDayMeals('user-1', '2026-12-01');
 
-    expect(meals.map((meal) => meal.mealId)).toEqual(['earlier', 'later']);
-  });
-
-  it('fills likedByMe from one like query and defaults an old meal to zero likes', async () => {
-    mockSend((command) => {
-      if (command.input.IndexName === 'gsi3') {
-        return { Items: [likeItem({ mealId: 'lunch-meal' })] };
-      }
-      const pk = command.input.ExpressionAttributeValues?.[':pk'];
-      if (pk === 'FEED#2026-12-01#lunch') {
-        return { Items: [mealItem({ mealId: 'lunch-meal', slot: 'lunch' })] };
-      }
-      if (pk) return { Items: [] };
-      return { Item: dayItem };
-    });
-
-    const feed = await getFeed('user-1', '2026-12-01');
-
-    expect(feed.meals).toHaveLength(1);
-    expect(feed.meals[0]).toMatchObject({
-      mealId: 'lunch-meal',
-      likedByMe: true,
-      likeCount: 0,
-    });
-  });
-
-  it('still returns the feed when the likes index is not readable', async () => {
-    mockSend((command) => {
-      if (command.input.IndexName === 'gsi3') {
-        throw new Error('likes are unavailable');
-      }
-      const pk = command.input.ExpressionAttributeValues?.[':pk'];
-      if (pk === 'FEED#2026-12-01#lunch') {
-        return { Items: [mealItem({ mealId: 'lunch-meal', slot: 'lunch' })] };
-      }
-      if (pk) return { Items: [] };
-      return { Item: dayItem };
-    });
-
-    const feed = await getFeed('user-1', '2026-12-01');
-
-    expect(feed.meals).toHaveLength(1);
-    expect(feed.meals[0]).toMatchObject({ mealId: 'lunch-meal', likedByMe: false });
+    expect(meals.map((meal) => meal.mealId)).toEqual(['later', 'earlier']);
   });
 
   it('refuses to return a feed that is still locked', async () => {
     mockSend(() => ({}));
 
-    await expect(getFeed('user-1', '2026-12-01')).rejects.toBeInstanceOf(FeedLockedError);
+    await expect(getFriendsFeed('user-1', '2026-12-01')).rejects.toBeInstanceOf(FeedLockedError);
   });
 
   it('creates a meal, day unlock, and slot claim in one transaction', async () => {
@@ -225,6 +161,7 @@ describe('meal repository', () => {
       mealDate: '2026-12-01',
       slot: 'lunch',
       caption: 'tacos',
+      audience: 'public',
     });
 
     expect(meal).toMatchObject({
@@ -241,7 +178,9 @@ describe('meal repository', () => {
       'META',
       'DAY#2026-12-01',
       'SLOT#lunch',
+      undefined,
     ]);
+    expect(items[3]).toHaveProperty('Update');
     const slotClaim = items.find((item) => item.Put?.Item?.sk === 'SLOT#lunch');
     expect(slotClaim?.Put?.ConditionExpression).toContain('attribute_not_exists');
   });
@@ -258,7 +197,12 @@ describe('meal repository', () => {
     });
 
     await expect(
-      createMeal({ userId: 'user-1', mealDate: '2026-12-01', slot: 'lunch' }),
+      createMeal({
+        userId: 'user-1',
+        mealDate: '2026-12-01',
+        slot: 'lunch',
+        audience: 'public',
+      }),
     ).rejects.toBeInstanceOf(SlotTakenError);
   });
 

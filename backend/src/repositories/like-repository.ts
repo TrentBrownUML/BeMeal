@@ -1,4 +1,4 @@
-import { Bemeal } from '../entities';
+import { Bemeal, LikeEntity } from '../entities';
 import { getMeal, getRequiredMeal } from './meal-repository';
 
 /**
@@ -37,6 +37,13 @@ export async function addLike(userId: string, mealId: string): Promise<LikeState
     liked: true,
     likeCount: await likeCountFor(mealId, (meal.likeCount ?? 0) + 1),
   };
+}
+
+/** Liked state for plates that may span several days (profile grids). */
+export async function likedMealIdsFor(userId: string, mealIds: string[]): Promise<Set<string>> {
+  if (mealIds.length === 0) return new Set();
+  const { data } = await LikeEntity.get(mealIds.map((mealId) => ({ mealId, userId }))).go();
+  return new Set(data.map((like) => like.mealId));
 }
 
 /**

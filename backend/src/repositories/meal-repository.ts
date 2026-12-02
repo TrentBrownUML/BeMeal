@@ -1,45 +1,30 @@
 import { randomUUID } from 'node:crypto';
-import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import {
   MEAL_SLOTS,
   mealSchema,
-  type FeedMeal,
   type Meal,
   type MealAnalysis,
+  type MealAudience,
   type MealSlot,
 } from '@bemeal/shared';
 import { Bemeal, DayEntity, LikeEntity, MealEntity } from '../entities';
+import { isConditionalCheckFailure } from '../lib/conditional';
 import { mealImageKey } from '../lib/images';
-import { FeedLockedError, MealNotFoundError, SlotTakenError } from './errors';
+import { deleteImage } from './upload-repository';
+import { MealNotFoundError, SlotTakenError } from './errors';
 
 export interface CreateMealInput {
   userId: string;
   mealDate: string;
   slot: MealSlot;
   caption?: string;
+  audience: MealAudience;
 }
 
-export interface Feed {
-  mealDate: string;
-  unlocked: boolean;
-  meals: FeedMeal[];
-}
-
-const byCreatedAt = (a: Meal, b: Meal): number => a.createdAt.localeCompare(b.createdAt);
+// Newest first everywhere a list of plates is shown.
+const byCreatedAtDesc = (a: Meal, b: Meal): number => b.createdAt.localeCompare(a.createdAt);
 
 const toMeal = (item: unknown): Meal => mealSchema.parse(item);
-
-/**
- * ElectroDB wraps DynamoDB failures, so the conditional-check error may be the
- * cause rather than the thrown error itself.
- */
-const isConditionalCheckFailure = (error: unknown): boolean => {
-  if (error instanceof ConditionalCheckFailedException) return true;
-  if (error instanceof Error && error.cause !== undefined) {
-    return isConditionalCheckFailure(error.cause);
-  }
-  return false;
-};
 
 /**
  * Strongly consistent read. Handlers that just wrote a meal should see it.
@@ -94,10 +79,10 @@ export async function saveMealAnalysis(mealId: string, analysis: MealAnalysis): 
     .go();
 }
 
-/** One user's meals for one day, oldest first. */
+/** One user's meals for one day, newest first. */
 export async function listUserDayMeals(userId: string, mealDate: string): Promise<Meal[]> {
   const { data } = await MealEntity.query.userDay({ userId, mealDate }).go({ pages: 'all' });
-  return data.map(toMeal).sort(byCreatedAt);
+  return data.map(toMeal).sort(byCreatedAtDesc);
 }
 
 export async function listFeedSlot(mealDate: string, slot: MealSlot): Promise<Meal[]> {
@@ -105,10 +90,16 @@ export async function listFeedSlot(mealDate: string, slot: MealSlot): Promise<Me
   return data.map(toMeal);
 }
 
-/** The whole day's feed. Three slot queries, merged chronologically. */
+/** The whole day's feed. Three slot queries, merged newest first. */
 export async function listFeed(mealDate: string): Promise<Meal[]> {
   const perSlot = await Promise.all(MEAL_SLOTS.map((slot) => listFeedSlot(mealDate, slot)));
-  return perSlot.flat().sort(byCreatedAt);
+  return perSlot.flat().sort(byCreatedAtDesc);
+}
+
+/** A user's latest plates across days, newest first. */
+export async function listUserTimeline(userId: string, limit = 60): Promise<Meal[]> {
+  const { data } = await MealEntity.query.userTimeline({ userId }).go({ limit, order: 'desc' });
+  return data.map(toMeal).sort(byCreatedAtDesc);
 }
 
 /**
@@ -137,19 +128,6 @@ export async function listLikedMealIds(userId: string, mealDate: string): Promis
   }
 }
 
-export async function getFeed(userId: string, mealDate: string): Promise<Feed> {
-  if (!(await isDayUnlocked(userId, mealDate))) throw new FeedLockedError(mealDate);
-  const [meals, liked] = await Promise.all([
-    listFeed(mealDate),
-    listLikedMealIds(userId, mealDate),
-  ]);
-  return {
-    mealDate,
-    unlocked: true,
-    meals: meals.map((meal) => ({ ...meal, likedByMe: liked.has(meal.mealId) })),
-  };
-}
-
 /**
  * Claim the slot and write the meal + day unlock in one transaction. The
  * DaySlot create condition is what enforces "one meal per slot"; a canceled
@@ -168,10 +146,11 @@ export async function createMeal(input: CreateMealInput): Promise<Meal> {
     createdAt,
     analysisStatus: 'pending' as const,
     likeCount: 0,
+    audience: input.audience,
   };
 
   const result = await Bemeal.transaction
-    .write(({ Meal, Day, DaySlot }) => [
+    .write(({ Meal, Day, DaySlot, User }) => [
       Meal.put(record).commit(),
       Day.put({ userId: input.userId, mealDate: input.mealDate }).commit(),
       DaySlot.create({
@@ -181,9 +160,52 @@ export async function createMeal(input: CreateMealInput): Promise<Meal> {
         mealId,
         createdAt,
       }).commit(),
+      User.update({ userId: input.userId }).add({ postCount: 1 }).commit(),
     ])
     .go();
 
   if (result.canceled) throw new SlotTakenError(input.mealDate, input.slot);
   return mealSchema.parse(record);
+}
+
+/** Author-only, enforced by the route. */
+export async function updateMeal(
+  mealId: string,
+  patch: { caption?: string | null; audience?: MealAudience },
+): Promise<Meal> {
+  const changes: Record<string, unknown> = {};
+  if (patch.caption !== undefined) changes.caption = patch.caption || null;
+  if (patch.audience !== undefined) changes.audience = patch.audience;
+
+  if (Object.keys(changes).length > 0) {
+    await MealEntity.update({ mealId })
+      .set(changes as never)
+      .go();
+  }
+  return getRequiredMeal(mealId);
+}
+
+/** Deletes the plate, its likes, and the stored image. */
+export async function deleteMeal(mealId: string): Promise<void> {
+  const meal = await getRequiredMeal(mealId);
+  const { data: likes } = await LikeEntity.query.primary({ mealId }).go({ pages: 'all' });
+
+  if (likes.length > 0) {
+    await LikeEntity.delete(likes.map((like) => ({ mealId, userId: like.userId }))).go();
+  }
+
+  await Bemeal.transaction
+    .write(({ Meal, DaySlot, User }) => [
+      Meal.delete({ mealId }).commit(),
+      // Free the slot so the author can post it again today.
+      DaySlot.delete({
+        userId: meal.userId,
+        mealDate: meal.mealDate,
+        slot: meal.slot,
+      }).commit(),
+      User.update({ userId: meal.userId }).subtract({ postCount: 1 }).commit(),
+    ])
+    .go();
+
+  await deleteImage(meal.imageKey);
 }
