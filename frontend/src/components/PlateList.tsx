@@ -4,7 +4,7 @@ import { MEAL_SLOT_LABELS, type FeedMeal } from '@bemeal/shared';
 import { SlotIcon } from './SlotIcon';
 import { formatShortDate, formatTime } from '@/lib/utils';
 
-/** A scan-friendly alternative to the grid, used on your own profile. */
+/** A scan-friendly alternative to the plate grid. */
 export function PlateList({ meals }: { meals: FeedMeal[] }) {
   return (
     <ul className="mx-4 divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft">

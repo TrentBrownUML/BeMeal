@@ -4,8 +4,8 @@ import { LockKeyhole, MoreHorizontal, ShieldBan, UserMinus, UserPlus } from 'luc
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
-import { PlateGrid } from '@/components/PlateGrid';
 import { ProfileHeader } from '@/components/ProfileHeader';
+import { ProfilePlates } from '@/components/ProfilePlates';
 import { useUserMeals, useUserProfile } from '@/features/profile/useProfile';
 import { useBlock, useFollow, useReport } from '@/features/social/useSocial';
 import { ApiError } from '@/lib/api';
@@ -204,25 +204,20 @@ export function UserProfilePage() {
           </p>
         </div>
       ) : (
-        <section>
-          <div className="mb-2 flex items-center justify-between px-5">
-            <h2 className="text-sm font-semibold">Plates</h2>
-            <span className="text-[0.7rem] font-semibold tabular-nums text-muted-foreground">
-              {person.postCount}
-            </span>
-          </div>
-          <PlateGrid
-            meals={plates}
-            empty={
-              <div className="mx-4 rounded-2xl border border-dashed border-border/80 bg-card/40 p-6 text-center">
-                <p className="text-sm font-semibold">No plates yet</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  When they share a plate, it will appear here.
-                </p>
-              </div>
-            }
-          />
-        </section>
+        <ProfilePlates
+          title="Plates"
+          meals={plates}
+          count={person.postCount}
+          hint="Tap a plate to see it full size."
+          empty={
+            <div className="mx-4 rounded-2xl border border-dashed border-border/80 bg-card/40 p-6 text-center">
+              <p className="text-sm font-semibold">No plates yet</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                When they share a plate, it will appear here.
+              </p>
+            </div>
+          }
+        />
       )}
     </div>
   );

@@ -1,20 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Camera,
-  Download,
-  LayoutGrid,
-  List,
-  LogOut,
-  Pencil,
-  Sparkles,
-  UserPlus,
-} from 'lucide-react';
+import { Camera, Download, LogOut, Pencil, Sparkles, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
-import { PlateGrid } from '@/components/PlateGrid';
-import { PlateList } from '@/components/PlateList';
 import { ProfileHeader, ProfileAvatar } from '@/components/ProfileHeader';
+import { ProfilePlates } from '@/components/ProfilePlates';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useMe, useUserMeals } from '@/features/profile/useProfile';
 import { useFollowDecision, useFollowRequests } from '@/features/social/useSocial';
@@ -44,7 +34,6 @@ export function ProfilePage() {
   const decision = useFollowDecision();
   const { canInstall, install } = useInstallPrompt();
   const [confirming, setConfirming] = useState(false);
-  const [plateView, setPlateView] = useState<'grid' | 'list'>('grid');
 
   const pendingRequests = useMemo(() => requests.data?.requests ?? [], [requests.data]);
 
@@ -136,76 +125,26 @@ export function ProfilePage() {
         </section>
       ) : null}
 
-      <section>
-        <div className="mb-2 flex items-center justify-between gap-2 px-5">
-          <div className="flex items-baseline gap-2">
-            <h2 className="text-sm font-semibold">Your plates</h2>
-            <span className="text-[0.7rem] font-semibold tabular-nums text-muted-foreground">
-              {profile.postCount}
-            </span>
-          </div>
-          {plates.length > 0 ? (
-            <div
-              role="group"
-              aria-label="Plate layout"
-              className="flex rounded-lg border border-border/70 bg-card/70 p-0.5"
-            >
-              {(
-                [
-                  { view: 'grid', label: 'Grid', icon: LayoutGrid },
-                  { view: 'list', label: 'List', icon: List },
-                ] as const
-              ).map((option) => {
-                const Icon = option.icon;
-                const selected = plateView === option.view;
-                return (
-                  <button
-                    key={option.view}
-                    type="button"
-                    aria-label={`${option.label} view`}
-                    aria-pressed={selected}
-                    onClick={() => setPlateView(option.view)}
-                    className={cn(
-                      'grid size-7 place-items-center rounded-md transition',
-                      selected
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'text-muted-foreground active:bg-accent/60',
-                    )}
-                  >
-                    <Icon className="size-3.5" />
-                  </button>
-                );
-              })}
+      <ProfilePlates
+        title="Your plates"
+        meals={plates}
+        count={profile.postCount}
+        hint="Tap a plate to see it full size, change its caption, or delete it."
+        empty={
+          <div className="mx-4 rounded-2xl border border-dashed border-border/80 bg-card/40 p-6 text-center">
+            <div className="mx-auto grid size-12 place-items-center rounded-full bg-accent text-accent-foreground">
+              <Camera className="size-5" />
             </div>
-          ) : null}
-        </div>
-        {plateView === 'list' && plates.length > 0 ? (
-          <PlateList meals={plates} />
-        ) : (
-          <PlateGrid
-            meals={plates}
-            empty={
-              <div className="mx-4 rounded-2xl border border-dashed border-border/80 bg-card/40 p-6 text-center">
-                <div className="mx-auto grid size-12 place-items-center rounded-full bg-accent text-accent-foreground">
-                  <Camera className="size-5" />
-                </div>
-                <p className="mt-3 text-sm font-semibold">No plates yet</p>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Post one photo today and it will live here.
-                </p>
-                <Button asChild size="sm" className="mt-3">
-                  <Link to="/upload">Share a plate</Link>
-                </Button>
-              </div>
-            }
-          />
-        )}
-        {plates.length > 0 ? (
-          <p className="mt-2 px-5 text-[0.68rem] leading-relaxed text-muted-foreground">
-            Tap a plate to see it full size, change its caption, or delete it.
-          </p>
-        ) : null}
-      </section>
+            <p className="mt-3 text-sm font-semibold">No plates yet</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              Post one photo today and it will live here.
+            </p>
+            <Button asChild size="sm" className="mt-3">
+              <Link to="/upload">Share a plate</Link>
+            </Button>
+          </div>
+        }
+      />
 
       <section className="mx-4 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft">
         {canInstall ? (
