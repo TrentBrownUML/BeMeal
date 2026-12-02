@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isoDateSchema, mealSchema, mealSlotSchema } from './meal';
+import { feedMealSchema, isoDateSchema, mealSlotSchema } from './meal';
 
 // Every non-2xx response uses this envelope
 export const errorResponseSchema = z.object({
@@ -44,6 +44,17 @@ export const feedResponseSchema = z.object({
   mealDate: isoDateSchema,
   // False until the caller has posted at least one meal for mealDate.
   unlocked: z.boolean(),
-  meals: z.array(mealSchema),
+  meals: z.array(feedMealSchema),
 });
 export type FeedResponse = z.infer<typeof feedResponseSchema>;
+
+/**
+ * Response to liking or unliking. Both operations are idempotent, so `liked`
+ * describes the state after the call rather than what changed.
+ */
+export const likeResponseSchema = z.object({
+  mealId: z.string(),
+  liked: z.boolean(),
+  likeCount: z.number().int().nonnegative(),
+});
+export type LikeResponse = z.infer<typeof likeResponseSchema>;

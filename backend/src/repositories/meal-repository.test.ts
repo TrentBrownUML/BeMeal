@@ -46,6 +46,28 @@ const mealItem = (overrides: Record<string, unknown> = {}): Record<string, unkno
   ...overrides,
 });
 
+const likeItem = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+  pk: 'MEAL#lunch-meal',
+  sk: 'USER#user-1',
+  __edb_e__: 'like',
+  __edb_v__: '1',
+  mealId: 'lunch-meal',
+  userId: 'user-1',
+  mealDate: '2026-12-01',
+  createdAt: '2026-12-01T12:05:00.000Z',
+  ...overrides,
+});
+
+const dayItem = {
+  pk: 'USER#user-1',
+  sk: 'DAY#2026-12-01',
+  __edb_e__: 'day',
+  __edb_v__: '1',
+  userId: 'user-1',
+  mealDate: '2026-12-01',
+  unlockedAt: '2026-12-01T12:00:00.000Z',
+};
+
 const mockSend = (handler: (command: MockCommand) => unknown) =>
   vi
     .spyOn(ddb, 'send')
@@ -145,6 +167,29 @@ describe('meal repository', () => {
     const meals = await listUserDayMeals('user-1', '2026-12-01');
 
     expect(meals.map((meal) => meal.mealId)).toEqual(['earlier', 'later']);
+  });
+
+  it('fills likedByMe from one like query and defaults an old meal to zero likes', async () => {
+    mockSend((command) => {
+      if (command.input.IndexName === 'gsi3') {
+        return { Items: [likeItem({ mealId: 'lunch-meal' })] };
+      }
+      const pk = command.input.ExpressionAttributeValues?.[':pk'];
+      if (pk === 'FEED#2026-12-01#lunch') {
+        return { Items: [mealItem({ mealId: 'lunch-meal', slot: 'lunch' })] };
+      }
+      if (pk) return { Items: [] };
+      return { Item: dayItem };
+    });
+
+    const feed = await getFeed('user-1', '2026-12-01');
+
+    expect(feed.meals).toHaveLength(1);
+    expect(feed.meals[0]).toMatchObject({
+      mealId: 'lunch-meal',
+      likedByMe: true,
+      likeCount: 0,
+    });
   });
 
   it('refuses to return a feed that is still locked', async () => {

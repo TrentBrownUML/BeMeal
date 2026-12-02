@@ -37,5 +37,16 @@ export const mealSchema = z.object({
   // Present once the image worker has described the photo.
   analysis: mealAnalysisSchema.nullable().optional(),
   analyzedAt: isoDateTimeSchema.nullable().optional(),
+  // Positive-only signal. Defaulted so meals written before likes existed parse.
+  likeCount: z.number().int().nonnegative().default(0),
 });
 export type Meal = z.infer<typeof mealSchema>;
+
+/**
+ * A meal as one caller sees it in the feed. `likedByMe` is requester-specific and
+ * therefore never stored on the meal itself.
+ */
+export const feedMealSchema = mealSchema.extend({
+  likedByMe: z.boolean(),
+});
+export type FeedMeal = z.infer<typeof feedMealSchema>;

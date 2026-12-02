@@ -3,11 +3,12 @@ import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import {
   MEAL_SLOTS,
   mealSchema,
+  type FeedMeal,
   type Meal,
   type MealAnalysis,
   type MealSlot,
 } from '@bemeal/shared';
-import { Bemeal, DayEntity, MealEntity } from '../entities';
+import { Bemeal, DayEntity, LikeEntity, MealEntity } from '../entities';
 import { mealImageKey } from '../lib/images';
 import { FeedLockedError, MealNotFoundError, SlotTakenError } from './errors';
 
@@ -21,7 +22,7 @@ export interface CreateMealInput {
 export interface Feed {
   mealDate: string;
   unlocked: boolean;
-  meals: Meal[];
+  meals: FeedMeal[];
 }
 
 const byCreatedAt = (a: Meal, b: Meal): number => a.createdAt.localeCompare(b.createdAt);
@@ -119,9 +120,26 @@ export async function isDayUnlocked(userId: string, mealDate: string): Promise<b
   return data !== null;
 }
 
+/**
+ * The caller's likes for the day, used to fill likedByMe. One GSI3 query covers
+ * the whole feed, so this does not grow with the number of plates.
+ */
+export async function listLikedMealIds(userId: string, mealDate: string): Promise<Set<string>> {
+  const { data } = await LikeEntity.query.byUser({ userId, mealDate }).go({ pages: 'all' });
+  return new Set(data.map((like) => like.mealId));
+}
+
 export async function getFeed(userId: string, mealDate: string): Promise<Feed> {
   if (!(await isDayUnlocked(userId, mealDate))) throw new FeedLockedError(mealDate);
-  return { mealDate, unlocked: true, meals: await listFeed(mealDate) };
+  const [meals, liked] = await Promise.all([
+    listFeed(mealDate),
+    listLikedMealIds(userId, mealDate),
+  ]);
+  return {
+    mealDate,
+    unlocked: true,
+    meals: meals.map((meal) => ({ ...meal, likedByMe: liked.has(meal.mealId) })),
+  };
 }
 
 /**
@@ -141,6 +159,7 @@ export async function createMeal(input: CreateMealInput): Promise<Meal> {
     ...(input.caption !== undefined ? { caption: input.caption } : {}),
     createdAt,
     analysisStatus: 'pending' as const,
+    likeCount: 0,
   };
 
   const result = await Bemeal.transaction

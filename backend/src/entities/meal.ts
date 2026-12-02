@@ -42,6 +42,9 @@ export const MealEntity = new Entity(
       // Written by the image worker once Bedrock has described the photo.
       analysis: { type: 'any', required: false },
       analyzedAt: { type: 'string', required: false },
+      // Denormalized positive-only counter, kept in step with Like items by a
+      // transaction. Optional so meals written before likes existed still read.
+      likeCount: { type: 'number', required: false, default: 0 },
     },
     indexes: {
       primary: {

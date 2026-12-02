@@ -90,6 +90,14 @@ export class BeMealStack extends cdk.Stack {
       projectionType: dynamodb.ProjectionType.ALL,
     });
 
+    // GSI3 = the plates one user liked on a date (sparse; only Like items use it).
+    table.addGlobalSecondaryIndex({
+      indexName: 'gsi3',
+      partitionKey: { name: 'gsi3pk', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'gsi3sk', type: dynamodb.AttributeType.STRING },
+      projectionType: dynamodb.ProjectionType.ALL,
+    });
+
     // frontend
     const siteOrigin = origins.S3BucketOrigin.withOriginAccessControl(siteBucket);
     const imagesOrigin = origins.S3BucketOrigin.withOriginAccessControl(imagesBucket);
@@ -310,6 +318,13 @@ export class BeMealStack extends cdk.Stack {
     httpApi.addRoutes({
       path: '/v1/meals/{mealId}/complete',
       methods: [apigwv2.HttpMethod.POST],
+      integration,
+      authorizer: jwtAuthorizer,
+    });
+
+    httpApi.addRoutes({
+      path: '/v1/meals/{mealId}/like',
+      methods: [apigwv2.HttpMethod.POST, apigwv2.HttpMethod.DELETE],
       integration,
       authorizer: jwtAuthorizer,
     });

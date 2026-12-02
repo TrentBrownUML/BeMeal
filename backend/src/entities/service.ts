@@ -3,6 +3,7 @@ import { config } from '../lib/config';
 import { ddb } from '../lib/dynamo';
 import { DayEntity } from './day';
 import { DaySlotEntity } from './day-slot';
+import { LikeEntity } from './like';
 import { MealEntity } from './meal';
 import { SavedRecipeEntity } from './saved-recipe';
 import { UserEntity } from './user';
@@ -22,6 +23,7 @@ export const Bemeal = new Service(
     Day: DayEntity,
     DaySlot: DaySlotEntity,
     Meal: MealEntity,
+    Like: LikeEntity,
     SavedRecipe: SavedRecipeEntity,
   },
   { table: config.tableName, client: ddb },
