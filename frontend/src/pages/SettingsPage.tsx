@@ -64,7 +64,7 @@ function SettingsForm({ profile }: { profile: UserProfile }) {
 
       <section className="mx-4 mt-5 rounded-2xl border border-border/70 bg-card p-4 shadow-soft">
         <div className="flex items-center gap-4">
-          <ProfileAvatar profile={profile} />
+          <ProfileAvatar profile={profile} tone="default" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold">Profile photo</p>
             <p className="mt-0.5 text-xs text-muted-foreground">A square photo works best.</p>

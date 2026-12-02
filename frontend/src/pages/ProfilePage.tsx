@@ -99,7 +99,7 @@ export function ProfilePage() {
           <ul className="mt-3 divide-y divide-border/60">
             {pendingRequests.map((requester) => (
               <li key={requester.userId} className="flex items-center gap-2.5 py-2.5">
-                <ProfileAvatar profile={requester} size="sm" />
+                <ProfileAvatar profile={requester} size="sm" tone="default" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">{requester.displayName}</p>
                   <p className="truncate text-xs text-muted-foreground">@{requester.handle}</p>
