@@ -7,11 +7,10 @@ import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/PageHeader';
 import { SlotIcon } from '@/components/SlotIcon';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { useFeed } from '@/features/feed/useFeed';
+import { useFeed, type FeedKind } from '@/features/feed/useFeed';
 import { useLikeMeal } from '@/features/feed/useLikeMeal';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { ApiError } from '@/lib/api';
-import { imageUrl } from '@/lib/env';
 import {
   cn,
   formatFeedDate,
@@ -28,7 +27,7 @@ import {
  * Cuisine is still persisted in the stored analysis (and returned by the API) for
  * future preferred-cuisine features; it is intentionally not rendered here yet.
  */
-function DishLine({ meal }: { meal: Meal }) {
+function DishLine({ meal }: { meal: FeedMeal }) {
   const analyzing = meal.analysisStatus === 'pending' || meal.analysisStatus === 'in_progress';
   const dishName = meal.analysis?.dishName;
 
@@ -58,10 +57,9 @@ function MealCard({
   onToggleLike: (mealId: string, liked: boolean) => void;
   likePending: boolean;
 }) {
-  const { user } = useAuth();
   const [imageFailed, setImageFailed] = useState(false);
-  const author = mine ? 'You' : 'Table guest';
-  const initial = mine ? initialsFromEmail(user?.email) : meal.userId.slice(0, 1).toUpperCase();
+  const author = meal.author;
+  const authorLabel = mine ? 'You' : author.displayName;
 
   return (
     <article
@@ -69,7 +67,7 @@ function MealCard({
       style={{ animationDelay: `${Math.min(index, 4) * 70}ms` }}
     >
       <div className="relative aspect-[4/5] w-full">
-        {imageFailed ? (
+        {imageFailed || !meal.imageUrl ? (
           <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-accent via-secondary to-muted">
             <div className="grid size-16 place-items-center rounded-full bg-card/70 text-primary shadow-soft">
               <Utensils className="size-7" />
@@ -77,7 +75,7 @@ function MealCard({
           </div>
         ) : (
           <img
-            src={imageUrl(meal.imageKey)}
+            src={meal.imageUrl}
             alt={meal.caption ?? `${MEAL_SLOT_LABELS[meal.slot]} photo`}
             className="absolute inset-0 size-full object-cover"
             loading={index === 0 ? 'eager' : 'lazy'}
@@ -88,10 +86,18 @@ function MealCard({
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/30" />
 
         <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3.5">
-          <Badge variant="frosted">
-            <SlotIcon slot={meal.slot} className="size-3.5 text-white" />
-            {MEAL_SLOT_LABELS[meal.slot]}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge variant="frosted">
+              <SlotIcon slot={meal.slot} className="size-3.5 text-white" />
+              {MEAL_SLOT_LABELS[meal.slot]}
+            </Badge>
+            {meal.audience === 'friends' ? (
+              <Badge variant="frosted">
+                <LockKeyhole className="size-3 text-white" />
+                Friends
+              </Badge>
+            ) : null}
+          </div>
           <span className="rounded-full bg-black/25 px-2.5 py-1 text-[0.68rem] font-medium text-white/90 backdrop-blur-md">
             {formatTime(meal.createdAt)}
           </span>
@@ -107,12 +113,33 @@ function MealCard({
           ) : null}
 
           <div className="mt-3 flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/15 text-[0.68rem] font-bold text-white ring-1 ring-white/20 backdrop-blur">
-                {initial}
+            <Link
+              to={`/u/${author.handle}`}
+              className="flex min-w-0 items-center gap-2 rounded-full transition active:scale-95"
+              aria-label={`Open ${author.displayName}'s profile`}
+            >
+              {author.avatarUrl ? (
+                <img
+                  src={author.avatarUrl}
+                  alt=""
+                  className="size-7 shrink-0 rounded-full object-cover ring-1 ring-white/20"
+                />
+              ) : (
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/15 text-[0.68rem] font-bold text-white ring-1 ring-white/20 backdrop-blur">
+                  {initialsFromEmail(author.displayName)}
+                </span>
+              )}
+              <span className="min-w-0">
+                <span className="block truncate text-xs font-medium text-white/85">
+                  {authorLabel}
+                </span>
+                {mine ? (
+                  <span className="block truncate text-[0.62rem] text-white/55">
+                    @{author.handle}
+                  </span>
+                ) : null}
               </span>
-              <span className="truncate text-xs font-medium text-white/85">{author}</span>
-            </div>
+            </Link>
 
             <button
               type="button"
@@ -141,12 +168,41 @@ function MealCard({
   );
 }
 
+function FeedTabs({ value, onChange }: { value: FeedKind; onChange: (kind: FeedKind) => void }) {
+  return (
+    <div className="mt-5 grid grid-cols-2 gap-1 rounded-2xl border border-border/70 bg-card/60 p-1">
+      {(
+        [
+          { kind: 'friends', label: 'Friends' },
+          { kind: 'popular', label: 'Popular' },
+        ] as const
+      ).map((tab) => (
+        <button
+          key={tab.kind}
+          type="button"
+          aria-pressed={value === tab.kind}
+          onClick={() => onChange(tab.kind)}
+          className={cn(
+            'h-10 rounded-xl text-sm font-semibold transition',
+            value === tab.kind
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted-foreground active:bg-accent/60',
+          )}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function FeedSkeleton() {
   return (
     <div className="px-5 pt-6" aria-busy="true" aria-label="Loading today's meals">
       <div className="skeleton h-3 w-28 rounded-full" />
       <div className="skeleton mt-3 h-9 w-56 rounded-xl" />
-      <div className="skeleton mt-5 aspect-[4/5] w-full rounded-[1.85rem]" />
+      <div className="skeleton mt-5 h-12 w-full rounded-2xl" />
+      <div className="skeleton mt-4 aspect-[4/5] w-full rounded-[1.85rem]" />
       <div className="skeleton mt-4 aspect-[4/5] w-full rounded-[1.85rem] opacity-60" />
     </div>
   );
@@ -218,7 +274,8 @@ function Notice({
 
 export function FeedPage() {
   const { user } = useAuth();
-  const feed = useFeed();
+  const [kind, setKind] = useState<FeedKind>('friends');
+  const feed = useFeed(kind);
   const like = useLikeMeal();
   const { refetch } = feed;
   const refresh = useCallback(async () => {
@@ -251,11 +308,14 @@ export function FeedPage() {
 
         {locked ? (
           <>
+            <PageHeader eyebrow={formatShortDate(todayIso())} title="Today’s table is locked">
+              <FeedTabs value={kind} onChange={setKind} />
+            </PageHeader>
             <Notice
               icon={<LockKeyhole className="size-6" />}
-              eyebrow={formatShortDate(todayIso())}
-              title="Today’s table is locked"
-              description="Share one plate and the whole day opens up. It only takes a photo."
+              eyebrow="One plate opens it"
+              title="Post to pull up a chair"
+              description="Share one plate today and both the friends table and the popular shelf open up."
               action={
                 <Button asChild size="lg" className="w-full">
                   <Link to="/upload">
@@ -286,15 +346,21 @@ export function FeedPage() {
 
         {feed.data && !locked ? (
           <>
-            <PageHeader eyebrow={formatFeedDate(feed.data.mealDate)} title="Today’s table" />
+            <PageHeader eyebrow={formatFeedDate(feed.data.mealDate)} title="Today’s table">
+              <FeedTabs value={kind} onChange={setKind} />
+            </PageHeader>
 
             {feed.data.meals.length === 0 ? (
               <>
                 <Notice
                   icon={<Utensils className="size-6" />}
-                  eyebrow="First seat"
-                  title="No plates yet"
-                  description="The table is quiet. Be the first to share what you’re eating today."
+                  eyebrow={kind === 'friends' ? 'First seat' : 'The public shelf'}
+                  title={kind === 'friends' ? 'No plates from your circle' : 'No public plates yet'}
+                  description={
+                    kind === 'friends'
+                      ? 'Follow a few people, or be the first to share what you’re eating today.'
+                      : 'Public plates posted today will show up here, ranked by likes.'
+                  }
                   action={
                     <Button asChild size="lg" className="w-full">
                       <Link to="/upload">

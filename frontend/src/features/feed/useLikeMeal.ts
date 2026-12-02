@@ -9,9 +9,25 @@ interface LikeVariables {
   liked: boolean;
 }
 
+const applyLike = (data: FeedResponse | undefined, { mealId, liked }: LikeVariables) =>
+  data
+    ? {
+        ...data,
+        meals: data.meals.map((meal) =>
+          meal.mealId === mealId
+            ? {
+                ...meal,
+                likedByMe: liked,
+                likeCount: Math.max(0, meal.likeCount + (liked ? 1 : -1)),
+              }
+            : meal,
+        ),
+      }
+    : data;
+
 /**
- * Toggle a positive-only signal. The cache is updated before the request so the
- * heart responds immediately; a failure restores the previous feed.
+ * Toggle a positive-only signal. Both feed tabs are patched before the request
+ * so the heart responds immediately; a failure restores every cached feed.
  */
 export function useLikeMeal() {
   const { getIdToken } = useAuth();
@@ -25,47 +41,23 @@ export function useLikeMeal() {
       }
       return liked ? api.likeMeal(token, mealId) : api.unlikeMeal(token, mealId);
     },
-    onMutate: async ({ mealId, liked }) => {
+    onMutate: async (variables) => {
       await queryClient.cancelQueries({ queryKey: feedQueryKey });
-      const previous = queryClient.getQueryData<FeedResponse>(feedQueryKey);
+      const previous = queryClient.getQueriesData<FeedResponse>({ queryKey: feedQueryKey });
 
-      queryClient.setQueryData<FeedResponse>(feedQueryKey, (data) =>
-        data
-          ? {
-              ...data,
-              meals: data.meals.map((meal) =>
-                meal.mealId === mealId
-                  ? {
-                      ...meal,
-                      likedByMe: liked,
-                      likeCount: Math.max(0, meal.likeCount + (liked ? 1 : -1)),
-                    }
-                  : meal,
-              ),
-            }
-          : data,
+      queryClient.setQueriesData<FeedResponse>({ queryKey: feedQueryKey }, (data) =>
+        applyLike(data, variables),
       );
 
       return { previous };
     },
-    onSuccess: (result) => {
-      // Trust the server's count and state. Refetching here would briefly drop
-      // the like while the feed request is in flight.
-      queryClient.setQueryData<FeedResponse>(feedQueryKey, (data) =>
-        data
-          ? {
-              ...data,
-              meals: data.meals.map((meal) =>
-                meal.mealId === result.mealId
-                  ? { ...meal, likedByMe: result.liked, likeCount: result.likeCount }
-                  : meal,
-              ),
-            }
-          : data,
-      );
-    },
     onError: (_error, _variables, context) => {
-      if (context?.previous) queryClient.setQueryData(feedQueryKey, context.previous);
+      for (const [key, data] of context?.previous ?? []) {
+        queryClient.setQueryData(key, data);
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: feedQueryKey });
     },
   });
 }

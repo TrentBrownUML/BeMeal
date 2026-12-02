@@ -6,15 +6,19 @@ import {
   Camera,
   CheckCircle2,
   ChevronLeft,
+  Globe2,
   ImageIcon,
+  LockKeyhole,
   RotateCcw,
   Send,
   Sparkles,
 } from 'lucide-react';
 import {
+  MEAL_AUDIENCE_LABELS,
   MEAL_SLOTS,
   MEAL_SLOT_LABELS,
   type CreateMealResponse,
+  type MealAudience,
   type MealSlot,
 } from '@bemeal/shared';
 import { Button } from '@/components/ui/button';
@@ -26,6 +30,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { SlotIcon } from '@/components/SlotIcon';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { feedQueryKey, useFeed } from '@/features/feed/useFeed';
+import { useMe } from '@/features/profile/useProfile';
 import { api, ApiError } from '@/lib/api';
 import { prepareMealPhoto } from '@/lib/image';
 import { tapHaptic } from '@/lib/haptics';
@@ -58,7 +63,8 @@ export function UploadPage() {
   const queryClient = useQueryClient();
   const { getIdToken, user } = useAuth();
   const { showToast } = useToast();
-  const feed = useFeed();
+  const feed = useFeed('friends');
+  const me = useMe();
 
   const cameraInput = useRef<HTMLInputElement>(null);
   const libraryInput = useRef<HTMLInputElement>(null);
@@ -67,6 +73,7 @@ export function UploadPage() {
   const [preparedFile, setPreparedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [slot, setSlot] = useState<MealSlot>(() => suggestMealSlot());
+  const [audience, setAudience] = useState<MealAudience>('public');
   const [caption, setCaption] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -84,6 +91,11 @@ export function UploadPage() {
   }, [feed.data, user?.userId]);
 
   const allTaken = taken.size === MEAL_SLOTS.length;
+
+  // A private account cannot post publicly.
+  useEffect(() => {
+    if (me.data?.visibility === 'private') setAudience('friends');
+  }, [me.data?.visibility]);
 
   // If the clock suggested a slot that is already posted, move to a free one.
   useEffect(() => {
@@ -155,6 +167,7 @@ export function UploadPage() {
         setStage('creating');
         created = await api.createMeal(token, {
           slot,
+          audience,
           ...(caption.trim() ? { caption: caption.trim() } : {}),
         });
         setPendingMeal(created);
@@ -168,6 +181,8 @@ export function UploadPage() {
       setStage('finishing');
       await api.completeMeal(token, created.mealId, {});
       await queryClient.invalidateQueries({ queryKey: feedQueryKey });
+      await queryClient.invalidateQueries({ queryKey: ['user'] });
+      await queryClient.invalidateQueries({ queryKey: ['me'] });
 
       showToast({
         message: 'Your plate is on the table',
@@ -356,6 +371,48 @@ export function UploadPage() {
                     </button>
                   );
                 })}
+              </div>
+
+              <div className="mt-4">
+                <Label>Who can see this?</Label>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {[
+                    { value: 'public' as const, icon: Globe2 },
+                    { value: 'friends' as const, icon: LockKeyhole },
+                  ].map((option) => {
+                    const Icon = option.icon;
+                    const selected = audience === option.value;
+                    const disabled =
+                      busy ||
+                      pendingMeal !== null ||
+                      (me.data?.visibility === 'private' && option.value === 'public');
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => {
+                          tapHaptic(6);
+                          setAudience(option.value);
+                        }}
+                        className={cn(
+                          'flex items-center justify-center gap-2 rounded-xl border px-2 py-2.5 text-[0.78rem] font-semibold transition active:scale-[0.97] disabled:opacity-50',
+                          selected
+                            ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                            : 'border-border/70 bg-background/60 text-foreground',
+                        )}
+                      >
+                        <Icon className="size-4" />
+                        {MEAL_AUDIENCE_LABELS[option.value]}
+                      </button>
+                    );
+                  })}
+                </div>
+                {me.data?.visibility === 'private' ? (
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    Your account is private, so plates stay friends-only.
+                  </p>
+                ) : null}
               </div>
 
               <div className="mt-4">
