@@ -1,6 +1,6 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Camera, LockKeyhole, RefreshCw, Sparkles, Utensils } from 'lucide-react';
+import { Camera, Flame, Globe, LockKeyhole, RefreshCw, Sparkles, Utensils } from 'lucide-react';
 import { MEAL_SLOTS, MEAL_SLOT_LABELS, type Meal } from '@bemeal/shared';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -21,11 +21,90 @@ import {
   todayIso,
 } from '@/lib/utils';
 
+function MetaPill({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[0.72rem] font-semibold text-white/90 ring-1 ring-inset ring-white/10">
+      {icon}
+      {children}
+    </span>
+  );
+}
+
+/**
+ * The analysis worker's read on the plate. Kept below the photo so long dish
+ * names wrap instead of being clipped by an image caption.
+ */
+function MealAnalysisPanel({ meal }: { meal: Meal }) {
+  const analyzing = meal.analysisStatus === 'pending' || meal.analysisStatus === 'in_progress';
+  const analysis = meal.analysis;
+
+  if (!analyzing && !analysis) return null;
+
+  return (
+    <div className="px-4 pb-4 pt-3.5">
+      {analyzing ? (
+        <div aria-live="polite">
+          <p className="flex items-center gap-1.5 text-[0.66rem] font-semibold uppercase tracking-[0.16em] text-amber-200/80">
+            <Sparkles className="size-3.5 animate-soft-pulse" />
+            Reading the plate
+          </p>
+          <div className="mt-2.5 h-5 w-3/5 animate-pulse rounded-full bg-white/10" />
+          <div className="mt-3 flex gap-1.5">
+            <div className="h-6 w-24 animate-pulse rounded-full bg-white/10" />
+            <div className="h-6 w-16 animate-pulse rounded-full bg-white/10" />
+          </div>
+        </div>
+      ) : analysis ? (
+        <>
+          <div className="flex items-start gap-2">
+            <Sparkles className="mt-1.5 size-3.5 shrink-0 text-amber-200" />
+            <h2 className="text-pretty font-display text-[1.28rem] leading-[1.16] tracking-tight text-white">
+              {analysis.dishName}
+            </h2>
+          </div>
+
+          {analysis.caloriesEstimate != null || analysis.cuisine ? (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              {analysis.caloriesEstimate != null ? (
+                <MetaPill icon={<Flame className="size-3.5 text-amber-300" />}>
+                  ~{analysis.caloriesEstimate.toLocaleString()} kcal
+                </MetaPill>
+              ) : null}
+              {analysis.cuisine ? (
+                <MetaPill icon={<Globe className="size-3.5 text-white/60" />}>
+                  {analysis.cuisine}
+                </MetaPill>
+              ) : null}
+            </div>
+          ) : null}
+
+          {analysis.tags.length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-1">
+              {analysis.tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[0.65rem] font-medium text-white/55"
+                >
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          ) : null}
+
+          {analysis.suggestion ? (
+            <p className="mt-2.5 line-clamp-2 text-[0.78rem] leading-relaxed text-white/60">
+              {analysis.suggestion}
+            </p>
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 function MealCard({ meal, mine, index }: { meal: Meal; mine: boolean; index: number }) {
   const { user } = useAuth();
   const [imageFailed, setImageFailed] = useState(false);
-  const analyzing = meal.analysisStatus === 'pending' || meal.analysisStatus === 'in_progress';
-  const dish = meal.analysis?.dishName;
   const author = mine ? 'You' : 'Table guest';
   const initial = mine ? initialsFromEmail(user?.email) : meal.userId.slice(0, 1).toUpperCase();
 
@@ -65,7 +144,7 @@ function MealCard({ meal, mine, index }: { meal: Meal; mine: boolean; index: num
 
         <div className="absolute inset-x-0 bottom-0 p-4">
           {meal.caption ? (
-            <p className="text-pretty text-[1.05rem] font-medium leading-snug text-white drop-shadow-sm">
+            <p className="line-clamp-3 text-pretty text-[1.05rem] font-medium leading-snug text-white drop-shadow-sm">
               {meal.caption}
             </p>
           ) : null}
@@ -75,21 +154,11 @@ function MealCard({ meal, mine, index }: { meal: Meal; mine: boolean; index: num
               {initial}
             </span>
             <span className="text-xs font-medium text-white/85">{author}</span>
-
-            {analyzing ? (
-              <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-1 text-[0.66rem] font-semibold uppercase tracking-wide text-white/85 backdrop-blur">
-                <Sparkles className="size-3 animate-soft-pulse" />
-                Analyzing
-              </span>
-            ) : dish ? (
-              <span className="ml-auto inline-flex max-w-[52%] items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-1 text-[0.66rem] font-semibold text-white/90 backdrop-blur">
-                <Sparkles className="size-3 shrink-0 text-amber-200" />
-                <span className="truncate">{dish}</span>
-              </span>
-            ) : null}
           </div>
         </div>
       </div>
+
+      <MealAnalysisPanel meal={meal} />
     </article>
   );
 }
