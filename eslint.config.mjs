@@ -31,7 +31,7 @@ export default tseslint.config(
       'react-hooks/exhaustive-deps': 'warn',
       'react-refresh/only-export-components': [
         'warn',
-        { allowConstantExport: true, allowExportNames: ['useAuth'] },
+        { allowConstantExport: true, allowExportNames: ['useAuth', 'useToast'] },
       ],
     },
   },

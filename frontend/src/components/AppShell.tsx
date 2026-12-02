@@ -1,45 +1,41 @@
-import { Link, NavLink, Outlet } from 'react-router-dom';
-import { cn } from '@/lib/utils';
-
-const links = [
-  { to: '/', label: 'Feed', end: true },
-  { to: '/upload', label: 'Upload', end: false },
-  { to: '/me', label: 'Profile', end: false },
-];
+import { Link, Outlet } from 'react-router-dom';
+import { BottomNav } from './BottomNav';
+import { BrandWordmark } from './Brand';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { initialsFromEmail } from '@/lib/utils';
 
 export function AppShell() {
-  return (
-    <div className="min-h-dvh bg-background">
-      <header className="sticky top-0 z-10 border-b border-border bg-background/90 backdrop-blur">
-        <div className="mx-auto flex h-14 w-full max-w-2xl items-center justify-between px-4">
-          <Link to="/" className="text-lg font-semibold tracking-tight">
-            BeMeal<span className="text-primary">.</span>
-          </Link>
-          <nav className="flex items-center gap-1">
-            {links.map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                end={link.end}
-                className={({ isActive }) =>
-                  cn(
-                    'rounded-md px-3 py-1.5 text-sm transition-colors',
-                    isActive
-                      ? 'bg-accent text-accent-foreground'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )
-                }
-              >
-                {link.label}
-              </NavLink>
-            ))}
-          </nav>
-        </div>
-      </header>
+  const { user } = useAuth();
 
-      <main className="mx-auto w-full max-w-2xl px-4 py-6">
-        <Outlet />
-      </main>
+  return (
+    <div className="app-backdrop min-h-dvh">
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-[31rem] flex-col bg-background shadow-lift md:border-x md:border-black/5">
+        <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 pt-safe backdrop-blur-xl">
+          <div className="flex h-14 items-center justify-between px-4">
+            <Link
+              to="/"
+              aria-label="BeMeal feed"
+              className="-ml-1 flex h-11 items-center rounded-xl px-1 transition active:scale-95"
+            >
+              <BrandWordmark />
+            </Link>
+
+            <Link
+              to="/me"
+              aria-label="Your profile"
+              className="grid size-9 place-items-center rounded-full bg-accent text-sm font-bold text-accent-foreground ring-1 ring-black/5 transition active:scale-95"
+            >
+              {initialsFromEmail(user?.email)}
+            </Link>
+          </div>
+        </header>
+
+        <main className="flex-1 pb-nav">
+          <Outlet />
+        </main>
+
+        <BottomNav />
+      </div>
     </div>
   );
 }

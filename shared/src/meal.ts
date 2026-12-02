@@ -8,6 +8,19 @@ export const isoDateTimeSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}T/, 'Expected an ISO timestamp');
 
+/** Output contract for the image analysis worker. Strict JSON, no prose. */
+export const mealAnalysisSchema = z.object({
+  dishName: z.string(),
+  cuisine: z.string().nullable(),
+  mealSlotGuess: mealSlotSchema,
+  caloriesEstimate: z.number().int().nonnegative().nullable(),
+  tags: z.array(z.string()).max(8),
+  suggestion: z.string(),
+  confidence: z.number().min(0).max(1),
+  model: z.string(),
+});
+export type MealAnalysis = z.infer<typeof mealAnalysisSchema>;
+
 /**
  * A meal as stored in DynamoDB and returned by the API.
  * This is the one shape frontend and backend both compile against.
@@ -21,18 +34,8 @@ export const mealSchema = z.object({
   caption: z.string().max(280).nullable().optional(),
   createdAt: isoDateTimeSchema,
   analysisStatus: analysisStatusSchema,
+  // Present once the image worker has described the photo.
+  analysis: mealAnalysisSchema.nullable().optional(),
+  analyzedAt: isoDateTimeSchema.nullable().optional(),
 });
 export type Meal = z.infer<typeof mealSchema>;
-
-/** Output contract for the image analysis worker. Strict JSON, no prose. */
-export const mealAnalysisSchema = z.object({
-  dishName: z.string(),
-  cuisine: z.string().nullable(),
-  mealSlotGuess: mealSlotSchema,
-  caloriesEstimate: z.number().int().nonnegative().nullable(),
-  tags: z.array(z.string()).max(8),
-  suggestion: z.string(),
-  confidence: z.number().min(0).max(1),
-  model: z.string(),
-});
-export type MealAnalysis = z.infer<typeof mealAnalysisSchema>;

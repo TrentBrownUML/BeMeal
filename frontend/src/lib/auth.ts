@@ -111,6 +111,26 @@ export function signOut(): void {
 }
 
 export function authErrorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return 'Something went wrong. Please try again.';
+  if (!(error instanceof Error)) return 'Something went wrong. Please try again.';
+
+  switch (error.name) {
+    case 'NotAuthorizedException':
+    case 'UserNotFoundException':
+      return 'That email and password do not match.';
+    case 'UsernameExistsException':
+      return 'An account with that email already exists. Try signing in.';
+    case 'CodeMismatchException':
+      return 'That code did not work. Check the email and try again.';
+    case 'ExpiredCodeException':
+      return 'That code expired. Request a new one and try again.';
+    case 'InvalidPasswordException':
+      return 'Use at least 8 characters with a lowercase letter and a number.';
+    case 'LimitExceededException':
+    case 'TooManyRequestsException':
+      return 'Too many attempts. Give it a minute and try again.';
+    case 'NetworkError':
+      return 'Could not reach the server. Check your connection.';
+    default:
+      return error.message || 'Something went wrong. Please try again.';
+  }
 }

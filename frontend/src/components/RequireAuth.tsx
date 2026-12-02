@@ -1,17 +1,14 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { Splash } from './Splash';
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { status } = useAuth();
   const location = useLocation();
 
   if (status === 'loading') {
-    return (
-      <div className="grid min-h-dvh place-items-center text-sm text-muted-foreground">
-        Loading session…
-      </div>
-    );
+    return <Splash />;
   }
 
   if (status === 'signed_out') {

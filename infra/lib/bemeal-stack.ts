@@ -300,6 +300,20 @@ export class BeMealStack extends cdk.Stack {
       authorizer: jwtAuthorizer,
     });
 
+    httpApi.addRoutes({
+      path: '/v1/meals',
+      methods: [apigwv2.HttpMethod.POST],
+      integration,
+      authorizer: jwtAuthorizer,
+    });
+
+    httpApi.addRoutes({
+      path: '/v1/meals/{mealId}/complete',
+      methods: [apigwv2.HttpMethod.POST],
+      integration,
+      authorizer: jwtAuthorizer,
+    });
+
     // outputs
     const outputs: Record<string, { value: string; description?: string }> = {
       ApiUrl: {

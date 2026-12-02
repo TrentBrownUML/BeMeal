@@ -1,24 +1,36 @@
 @import 'tailwindcss';
 
 :root {
-  --background: oklch(0.985 0.008 85);
-  --foreground: oklch(0.24 0.02 60);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.24 0.02 60);
-  --primary: oklch(0.68 0.17 48);
-  --primary-foreground: oklch(0.99 0.01 85);
-  --secondary: oklch(0.96 0.015 85);
-  --secondary-foreground: oklch(0.3 0.02 60);
-  --muted: oklch(0.96 0.01 85);
-  --muted-foreground: oklch(0.52 0.02 60);
-  --accent: oklch(0.95 0.03 80);
-  --accent-foreground: oklch(0.3 0.02 60);
-  --destructive: oklch(0.58 0.19 27);
-  --destructive-foreground: oklch(0.99 0.01 85);
-  --border: oklch(0.9 0.015 80);
-  --input: oklch(0.9 0.015 80);
-  --ring: oklch(0.68 0.17 48);
-  --radius: 0.75rem;
+  --background: oklch(0.975 0.014 83);
+  --foreground: oklch(0.265 0.028 56);
+  --card: oklch(0.996 0.006 85);
+  --card-foreground: oklch(0.265 0.028 56);
+  --primary: oklch(0.565 0.176 41);
+  --primary-foreground: oklch(0.99 0.012 85);
+  --secondary: oklch(0.944 0.026 82);
+  --secondary-foreground: oklch(0.32 0.03 56);
+  --muted: oklch(0.952 0.016 82);
+  --muted-foreground: oklch(0.505 0.026 56);
+  --accent: oklch(0.935 0.05 72);
+  --accent-foreground: oklch(0.34 0.05 50);
+  --destructive: oklch(0.565 0.19 27);
+  --destructive-foreground: oklch(0.99 0.012 85);
+  --border: oklch(0.9 0.022 78);
+  --input: oklch(0.885 0.024 78);
+  --ring: oklch(0.565 0.176 41);
+
+  /* Warm shadows keep the UI from feeling like a flat web dashboard. */
+  --shadow-soft: 0 1px 2px oklch(0.3 0.03 56 / 0.05), 0 12px 32px -18px oklch(0.3 0.03 56 / 0.3);
+  --shadow-lift: 0 2px 4px oklch(0.3 0.03 56 / 0.05), 0 24px 48px -24px oklch(0.3 0.03 56 / 0.35);
+
+  --radius: 1rem;
+}
+
+@theme {
+  --font-sans:
+    'DM Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+  --font-display: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
 }
 
 @theme inline {
@@ -40,18 +52,208 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --shadow-soft: var(--shadow-soft);
+  --shadow-lift: var(--shadow-lift);
+
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 3px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 10px);
 }
 
 @layer base {
+  :root {
+    color-scheme: light;
+  }
+
   * {
     @apply border-border;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    background-color: oklch(0.93 0.02 80);
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background font-sans text-foreground antialiased;
+    overscroll-behavior-y: none;
+    min-height: 100dvh;
+  }
+
+  /* iOS zooms the whole page when a focused control is under 16px. */
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
+  ::selection {
+    background: oklch(0.86 0.09 65);
+    color: var(--foreground);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .bottom-safe {
+    bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* Clearance for the fixed tab bar plus the home indicator. */
+  .pb-nav {
+    padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .pb-nav-tight {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app-backdrop {
+    background:
+      radial-gradient(110% 70% at 12% 0%, oklch(0.92 0.06 72 / 0.7), transparent 58%),
+      radial-gradient(90% 60% at 95% 8%, oklch(0.9 0.05 35 / 0.35), transparent 55%),
+      linear-gradient(180deg, oklch(0.94 0.025 80), oklch(0.9 0.03 70));
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .text-pretty {
+    text-wrap: pretty;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes soft-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.animate-fade-in {
+  animation: fade-in 0.35s ease-out both;
+}
+
+.animate-pop-in {
+  animation: pop-in 0.3s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+
+.animate-toast-in {
+  animation: toast-in 0.28s cubic-bezier(0.2, 0.9, 0.25, 1.1) both;
+}
+
+.animate-soft-pulse {
+  animation: soft-pulse 1.6s ease-in-out infinite;
+}
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: oklch(0.91 0.018 80);
+}
+
+.skeleton::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, oklch(1 0 0 / 0.5), transparent);
+  animation: shimmer 1.6s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
