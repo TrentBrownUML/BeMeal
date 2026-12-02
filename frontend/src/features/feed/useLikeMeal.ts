@@ -48,11 +48,24 @@ export function useLikeMeal() {
 
       return { previous };
     },
+    onSuccess: (result) => {
+      // Trust the server's count and state. Refetching here would briefly drop
+      // the like while the feed request is in flight.
+      queryClient.setQueryData<FeedResponse>(feedQueryKey, (data) =>
+        data
+          ? {
+              ...data,
+              meals: data.meals.map((meal) =>
+                meal.mealId === result.mealId
+                  ? { ...meal, likedByMe: result.liked, likeCount: result.likeCount }
+                  : meal,
+              ),
+            }
+          : data,
+      );
+    },
     onError: (_error, _variables, context) => {
       if (context?.previous) queryClient.setQueryData(feedQueryKey, context.previous);
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: feedQueryKey });
     },
   });
 }

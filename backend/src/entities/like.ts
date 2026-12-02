@@ -6,7 +6,7 @@ import { ddb } from '../lib/dynamo';
  * One person's like of one plate. Positive-only: there is no dislike entity and
  * no negative counter.
  *
- *   pk=MEAL#<mealId>        sk=USER#<userId>
+ *   pk=MEAL#<mealId>         sk=USER#<userId>
  *   gsi3pk=USER#<sub>#<date> gsi3sk=MEAL#<mealId>
  *
  * The primary key makes "did this person like this plate?" a single GetItem and

@@ -125,8 +125,16 @@ export async function isDayUnlocked(userId: string, mealDate: string): Promise<b
  * the whole feed, so this does not grow with the number of plates.
  */
 export async function listLikedMealIds(userId: string, mealDate: string): Promise<Set<string>> {
-  const { data } = await LikeEntity.query.byUser({ userId, mealDate }).go({ pages: 'all' });
-  return new Set(data.map((like) => like.mealId));
+  try {
+    const { data } = await LikeEntity.query.byUser({ userId, mealDate }).go({ pages: 'all' });
+    return new Set(data.map((like) => like.mealId));
+  } catch (error) {
+    // Likes are decoration on top of the table. A brand-new or rebuilding GSI
+    // must never be able to take the feed down; show plates with no heart state
+    // until the index is readable again.
+    console.warn('liked_meals_unavailable', { userId, mealDate, error });
+    return new Set();
+  }
 }
 
 export async function getFeed(userId: string, mealDate: string): Promise<Feed> {

@@ -192,6 +192,25 @@ describe('meal repository', () => {
     });
   });
 
+  it('still returns the feed when the likes index is not readable', async () => {
+    mockSend((command) => {
+      if (command.input.IndexName === 'gsi3') {
+        throw new Error('likes are unavailable');
+      }
+      const pk = command.input.ExpressionAttributeValues?.[':pk'];
+      if (pk === 'FEED#2026-12-01#lunch') {
+        return { Items: [mealItem({ mealId: 'lunch-meal', slot: 'lunch' })] };
+      }
+      if (pk) return { Items: [] };
+      return { Item: dayItem };
+    });
+
+    const feed = await getFeed('user-1', '2026-12-01');
+
+    expect(feed.meals).toHaveLength(1);
+    expect(feed.meals[0]).toMatchObject({ mealId: 'lunch-meal', likedByMe: false });
+  });
+
   it('refuses to return a feed that is still locked', async () => {
     mockSend(() => ({}));
 
