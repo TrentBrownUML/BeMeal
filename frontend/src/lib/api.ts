@@ -8,6 +8,7 @@ import type {
   FollowRequestList,
   FollowResponse,
   LikeResponse,
+  MealResponse,
   ProfileSummary,
   ReportRequest,
   UpdateMealRequest,
@@ -137,6 +138,8 @@ export const api = {
       token,
     }),
 
+  meal: (token: string, mealId: string) =>
+    request<MealResponse>(`/v1/meals/${encodeURIComponent(mealId)}`, { token }),
   createMeal: (token: string, body: CreateMealRequest) =>
     request<CreateMealResponse>('/v1/meals', {
       method: 'POST',
@@ -144,13 +147,13 @@ export const api = {
       token,
     }),
   updateMeal: (token: string, mealId: string, body: UpdateMealRequest) =>
-    request<{ meal: unknown }>(`/v1/meals/${mealId}`, {
+    request<MealResponse>(`/v1/meals/${encodeURIComponent(mealId)}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
       token,
     }),
   deleteMeal: (token: string, mealId: string) =>
-    request<{ deleted: boolean }>(`/v1/meals/${mealId}`, {
+    request<{ deleted: boolean }>(`/v1/meals/${encodeURIComponent(mealId)}`, {
       method: 'DELETE',
       token,
     }),
@@ -161,7 +164,13 @@ export const api = {
       token,
     }),
   likeMeal: (token: string, mealId: string) =>
-    request<LikeResponse>(`/v1/meals/${mealId}/like`, { method: 'POST', token }),
+    request<LikeResponse>(`/v1/meals/${encodeURIComponent(mealId)}/like`, {
+      method: 'POST',
+      token,
+    }),
   unlikeMeal: (token: string, mealId: string) =>
-    request<LikeResponse>(`/v1/meals/${mealId}/like`, { method: 'DELETE', token }),
+    request<LikeResponse>(`/v1/meals/${encodeURIComponent(mealId)}/like`, {
+      method: 'DELETE',
+      token,
+    }),
 };

@@ -5,6 +5,7 @@ import { ScrollToTop } from './components/ScrollToTop';
 import { FeedPage } from './pages/FeedPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { PlateDetailPage } from './pages/PlateDetailPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SignupPage } from './pages/SignupPage';
@@ -31,6 +32,7 @@ export function App() {
           <Route path="me" element={<ProfilePage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="u/:handle" element={<UserProfilePage />} />
+          <Route path="plate/:mealId" element={<PlateDetailPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />
