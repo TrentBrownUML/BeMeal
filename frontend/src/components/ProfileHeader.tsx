@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { BadgeCheck, LockKeyhole } from 'lucide-react';
 import type { UserProfile } from '@bemeal/shared';
 import { initialsFromName } from '@/lib/utils';
@@ -6,9 +7,11 @@ import { initialsFromName } from '@/lib/utils';
 export function ProfileAvatar({
   profile,
   size = 'lg',
+  tone = 'header',
 }: {
   profile: Pick<UserProfile, 'avatarUrl' | 'displayName'>;
   size?: 'sm' | 'lg';
+  tone?: 'header' | 'default';
 }) {
   const className = size === 'lg' ? 'size-20 text-2xl' : 'size-10 text-sm';
   if (profile.avatarUrl) {
@@ -16,13 +19,19 @@ export function ProfileAvatar({
       <img
         src={profile.avatarUrl}
         alt=""
-        className={`${className} shrink-0 rounded-full object-cover ring-2 ring-white/40`}
+        className={`${className} shrink-0 rounded-full object-cover ring-2 ${
+          tone === 'header' ? 'ring-white/40' : 'ring-black/5'
+        }`}
       />
     );
   }
   return (
     <span
-      className={`${className} grid shrink-0 place-items-center rounded-full bg-white/20 font-bold text-white ring-1 ring-white/30`}
+      className={`${className} grid shrink-0 place-items-center rounded-full font-bold ${
+        tone === 'header'
+          ? 'bg-white/20 text-white ring-1 ring-white/30'
+          : 'bg-accent text-accent-foreground ring-1 ring-black/5'
+      }`}
     >
       {initialsFromName(profile.displayName)}
     </span>
@@ -56,20 +65,45 @@ export function ProfileHeader({ profile, actions }: { profile: UserProfile; acti
         </div>
       </div>
 
-      <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
+      <div className="mt-4 grid grid-cols-3 gap-2 text-center">
         {[
           { label: 'Plates', value: profile.postCount },
-          { label: 'Followers', value: profile.followerCount },
-          { label: 'Following', value: profile.followingCount },
-        ].map((stat) => (
-          <div key={stat.label} className="rounded-xl bg-black/10 px-2 py-2">
-            <dt className="text-[0.58rem] font-semibold uppercase tracking-[0.12em] text-white/70">
-              {stat.label}
-            </dt>
-            <dd className="mt-0.5 text-lg font-bold tabular-nums">{stat.value}</dd>
-          </div>
-        ))}
-      </dl>
+          {
+            label: 'Followers',
+            value: profile.followerCount,
+            to: `/u/${profile.handle}/followers`,
+          },
+          {
+            label: 'Following',
+            value: profile.followingCount,
+            to: `/u/${profile.handle}/following`,
+          },
+        ].map((stat) => {
+          const content = (
+            <>
+              <span className="block text-[0.58rem] font-semibold uppercase tracking-[0.12em] text-white/70">
+                {stat.label}
+              </span>
+              <span className="mt-0.5 block text-lg font-bold tabular-nums">{stat.value}</span>
+            </>
+          );
+
+          return stat.to ? (
+            <Link
+              key={stat.label}
+              to={stat.to}
+              aria-label={`View @${profile.handle}'s ${stat.label.toLowerCase()}`}
+              className="block rounded-xl bg-black/10 px-2 py-2 transition active:scale-95 hover:bg-black/15"
+            >
+              {content}
+            </Link>
+          ) : (
+            <div key={stat.label} className="rounded-xl bg-black/10 px-2 py-2">
+              {content}
+            </div>
+          );
+        })}
+      </div>
 
       {actions ? <div className="mt-4 flex flex-wrap gap-2">{actions}</div> : null}
     </section>

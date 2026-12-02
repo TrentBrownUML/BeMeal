@@ -11,6 +11,7 @@ import {
   ensureProfile,
   followUser,
   getRequiredProfileByHandle,
+  isBlockedEitherWay,
   listFollowerIds,
   listFollowingIds,
   listProfiles,
@@ -41,6 +42,19 @@ async function summarize(userIds: string[]) {
     .map((userId) => profiles.get(userId))
     .filter((profile): profile is NonNullable<typeof profile> => Boolean(profile));
   return Promise.all(found.map(toProfileSummary));
+}
+
+/** Lists are hidden from either side of a block, matching the profile routes. */
+async function visibleTarget(handle: string, viewerId: string) {
+  const profile = await targetFor(handle);
+  if (await isBlockedEitherWay(viewerId, profile.userId)) {
+    throw new HttpError(404, 'profile_not_found', 'That account is not available.');
+  }
+  return profile;
+}
+
+function byName(a: Awaited<ReturnType<typeof toProfileSummary>>, b: typeof a): number {
+  return a.displayName.localeCompare(b.displayName) || a.handle.localeCompare(b.handle);
 }
 
 export const followRoute: RouteHandler = async (event) => {
@@ -92,13 +106,17 @@ export const declineFollowRequestRoute: RouteHandler = async (event) => {
 };
 
 export const followersRoute: RouteHandler = async (event) => {
-  const profile = await targetFor(requireHandle(event));
+  const auth = getAuthContext(event);
+  const profile = await visibleTarget(requireHandle(event), auth.userId);
   const ids = await listFollowerIds(profile.userId);
-  return json(200, { users: await summarize(ids), nextCursor: null });
+  const users = (await summarize(ids)).sort(byName);
+  return json(200, { users, nextCursor: null });
 };
 
 export const followingRoute: RouteHandler = async (event) => {
-  const profile = await targetFor(requireHandle(event));
+  const auth = getAuthContext(event);
+  const profile = await visibleTarget(requireHandle(event), auth.userId);
   const ids = [...(await listFollowingIds(profile.userId))];
-  return json(200, { users: await summarize(ids), nextCursor: null });
+  const users = (await summarize(ids)).sort(byName);
+  return json(200, { users, nextCursor: null });
 };

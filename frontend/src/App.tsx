@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { RequireAuth } from './components/RequireAuth';
 import { ScrollToTop } from './components/ScrollToTop';
+import { ConnectionsPage } from './pages/ConnectionsPage';
 import { FeedPage } from './pages/FeedPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -32,6 +33,8 @@ export function App() {
           <Route path="me" element={<ProfilePage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="u/:handle" element={<UserProfilePage />} />
+          <Route path="u/:handle/followers" element={<ConnectionsPage kind="followers" />} />
+          <Route path="u/:handle/following" element={<ConnectionsPage kind="following" />} />
           <Route path="plate/:mealId" element={<PlateDetailPage />} />
         </Route>
 

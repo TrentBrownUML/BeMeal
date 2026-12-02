@@ -66,6 +66,8 @@ Confirmed, implemented capabilities:
   analysis, likes, and author. Your own plates can be edited (caption, audience) or
   deleted from the detail view; your profile grid also has a compact list view.
 - Follow graph with requests for private accounts; "friends" means accepted follows.
+  Follower and following lists are reachable from the profile stats and link through
+  to each person's profile.
 - Two feeds: Friends (today's plates from accepted follows plus your own) and
   Popular (today's public plates ranked by likes). Both newest-first where order is
   chronological.
