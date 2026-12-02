@@ -1,6 +1,6 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Camera, Flame, Globe, LockKeyhole, RefreshCw, Sparkles, Utensils } from 'lucide-react';
+import { Camera, LockKeyhole, RefreshCw, Sparkles, Utensils } from 'lucide-react';
 import { MEAL_SLOTS, MEAL_SLOT_LABELS, type Meal } from '@bemeal/shared';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -17,88 +17,30 @@ import {
   formatShortDate,
   formatTime,
   initialsFromEmail,
-  pluralize,
   todayIso,
 } from '@/lib/utils';
 
-function MetaPill({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[0.72rem] font-semibold text-white/90 ring-1 ring-inset ring-white/10">
-      {icon}
-      {children}
-    </span>
-  );
-}
-
 /**
- * The analysis worker's read on the plate. Kept below the photo so long dish
- * names wrap instead of being clipped by an image caption.
+ * The dish name is the only piece of the analysis the feed shows. It reads as a
+ * quiet label on the plate, not a report about the person eating it.
+ *
+ * Cuisine is still persisted in the stored analysis (and returned by the API) for
+ * future preferred-cuisine features; it is intentionally not rendered here yet.
  */
-function MealAnalysisPanel({ meal }: { meal: Meal }) {
+function DishLine({ meal }: { meal: Meal }) {
   const analyzing = meal.analysisStatus === 'pending' || meal.analysisStatus === 'in_progress';
-  const analysis = meal.analysis;
+  const dishName = meal.analysis?.dishName;
 
-  if (!analyzing && !analysis) return null;
+  if (!dishName && !analyzing) return null;
 
   return (
-    <div className="px-4 pb-4 pt-3.5">
-      {analyzing ? (
-        <div aria-live="polite">
-          <p className="flex items-center gap-1.5 text-[0.66rem] font-semibold uppercase tracking-[0.16em] text-amber-200/80">
-            <Sparkles className="size-3.5 animate-soft-pulse" />
-            Reading the plate
-          </p>
-          <div className="mt-2.5 h-5 w-3/5 animate-pulse rounded-full bg-white/10" />
-          <div className="mt-3 flex gap-1.5">
-            <div className="h-6 w-24 animate-pulse rounded-full bg-white/10" />
-            <div className="h-6 w-16 animate-pulse rounded-full bg-white/10" />
-          </div>
-        </div>
-      ) : analysis ? (
-        <>
-          <div className="flex items-start gap-2">
-            <Sparkles className="mt-1.5 size-3.5 shrink-0 text-amber-200" />
-            <h2 className="text-pretty font-display text-[1.28rem] leading-[1.16] tracking-tight text-white">
-              {analysis.dishName}
-            </h2>
-          </div>
-
-          {analysis.caloriesEstimate != null || analysis.cuisine ? (
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-              {analysis.caloriesEstimate != null ? (
-                <MetaPill icon={<Flame className="size-3.5 text-amber-300" />}>
-                  ~{analysis.caloriesEstimate.toLocaleString()} kcal
-                </MetaPill>
-              ) : null}
-              {analysis.cuisine ? (
-                <MetaPill icon={<Globe className="size-3.5 text-white/60" />}>
-                  {analysis.cuisine}
-                </MetaPill>
-              ) : null}
-            </div>
-          ) : null}
-
-          {analysis.tags.length > 0 ? (
-            <div className="mt-2 flex flex-wrap gap-1">
-              {analysis.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[0.65rem] font-medium text-white/55"
-                >
-                  #{tag}
-                </span>
-              ))}
-            </div>
-          ) : null}
-
-          {analysis.suggestion ? (
-            <p className="mt-2.5 line-clamp-2 text-[0.78rem] leading-relaxed text-white/60">
-              {analysis.suggestion}
-            </p>
-          ) : null}
-        </>
-      ) : null}
-    </div>
+    <p
+      className="mb-2 flex items-center gap-1.5 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-white/70"
+      aria-live="polite"
+    >
+      <Sparkles className={cn('size-3.5 text-amber-200', analyzing && 'animate-soft-pulse')} />
+      {dishName ?? 'Reading the plate'}
+    </p>
   );
 }
 
@@ -143,6 +85,8 @@ function MealCard({ meal, mine, index }: { meal: Meal; mine: boolean; index: num
         </div>
 
         <div className="absolute inset-x-0 bottom-0 p-4">
+          <DishLine meal={meal} />
+
           {meal.caption ? (
             <p className="line-clamp-3 text-pretty text-[1.05rem] font-medium leading-snug text-white drop-shadow-sm">
               {meal.caption}
@@ -157,41 +101,7 @@ function MealCard({ meal, mine, index }: { meal: Meal; mine: boolean; index: num
           </div>
         </div>
       </div>
-
-      <MealAnalysisPanel meal={meal} />
     </article>
-  );
-}
-
-function SlotSummary({ meals }: { meals: Meal[] }) {
-  return (
-    <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto pb-0.5">
-      {MEAL_SLOTS.map((slot) => {
-        const count = meals.filter((meal) => meal.slot === slot).length;
-        return (
-          <span
-            key={slot}
-            className={cn(
-              'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.72rem] font-semibold',
-              count > 0
-                ? 'border-transparent bg-accent text-accent-foreground'
-                : 'border-border/70 bg-card/50 text-muted-foreground',
-            )}
-          >
-            <SlotIcon slot={slot} className="size-3.5" />
-            {MEAL_SLOT_LABELS[slot]}
-            <span
-              className={cn(
-                'grid h-4.5 min-w-5 place-items-center rounded-full px-1 text-[0.62rem] font-bold',
-                count > 0 ? 'bg-primary text-primary-foreground' : 'bg-muted',
-              )}
-            >
-              {count}
-            </span>
-          </span>
-        );
-      })}
-    </div>
   );
 }
 
@@ -200,46 +110,32 @@ function FeedSkeleton() {
     <div className="px-5 pt-6" aria-busy="true" aria-label="Loading today's meals">
       <div className="skeleton h-3 w-28 rounded-full" />
       <div className="skeleton mt-3 h-9 w-56 rounded-xl" />
-      <div className="skeleton mt-3 h-4 w-40 rounded-full" />
-      <div className="mt-4 flex gap-2">
-        <div className="skeleton h-7 w-24 rounded-full" />
-        <div className="skeleton h-7 w-20 rounded-full" />
-        <div className="skeleton h-7 w-24 rounded-full" />
-      </div>
       <div className="skeleton mt-5 aspect-[4/5] w-full rounded-[1.85rem]" />
       <div className="skeleton mt-4 aspect-[4/5] w-full rounded-[1.85rem] opacity-60" />
     </div>
   );
 }
 
-function WaitingSlots({ locked }: { locked: boolean }) {
+function SlotChips({ meals }: { meals?: Meal[] }) {
   return (
-    <div className="px-5 pt-5">
-      <div className="mb-2 flex items-center justify-between">
-        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-          Waiting at the table
-        </p>
-        <span className="text-[0.68rem] font-semibold tabular-nums text-muted-foreground/70">
-          0/3
-        </span>
-      </div>
-      <div className="space-y-2">
-        {MEAL_SLOTS.map((slot) => (
-          <div
+    <div className="no-scrollbar mt-4 flex justify-center gap-2 overflow-x-auto px-5 pb-0.5">
+      {MEAL_SLOTS.map((slot) => {
+        const posted = meals?.some((meal) => meal.slot === slot) ?? false;
+        return (
+          <span
             key={slot}
-            className="flex items-center gap-3 rounded-2xl border border-dashed border-border/80 bg-card/40 px-3.5 py-3"
+            className={cn(
+              'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[0.72rem] font-semibold',
+              posted
+                ? 'border-transparent bg-accent text-accent-foreground'
+                : 'border-border/70 bg-card/50 text-muted-foreground',
+            )}
           >
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground/70">
-              <SlotIcon slot={slot} className="size-4" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold">{MEAL_SLOT_LABELS[slot]}</p>
-              <p className="text-xs text-muted-foreground">No plate yet</p>
-            </div>
-            {locked ? <LockKeyhole className="size-3.5 text-muted-foreground/40" /> : null}
-          </div>
-        ))}
-      </div>
+            <SlotIcon slot={slot} className="size-3.5" />
+            {MEAL_SLOT_LABELS[slot]}
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -332,7 +228,7 @@ export function FeedPage() {
                 </Button>
               }
             />
-            <WaitingSlots locked />
+            <SlotChips />
           </>
         ) : null}
 
@@ -353,17 +249,7 @@ export function FeedPage() {
 
         {feed.data && !locked ? (
           <>
-            <PageHeader
-              eyebrow={formatFeedDate(feed.data.mealDate)}
-              title="Today’s table"
-              description={
-                feed.data.meals.length > 0
-                  ? `${pluralize(feed.data.meals.length, 'plate')} shared so far. Pull down for the latest.`
-                  : undefined
-              }
-            >
-              {feed.data.meals.length > 0 ? <SlotSummary meals={feed.data.meals} /> : null}
-            </PageHeader>
+            <PageHeader eyebrow={formatFeedDate(feed.data.mealDate)} title="Today’s table" />
 
             {feed.data.meals.length === 0 ? (
               <>
@@ -381,7 +267,7 @@ export function FeedPage() {
                     </Button>
                   }
                 />
-                <WaitingSlots locked={false} />
+                <SlotChips />
               </>
             ) : (
               <div className="space-y-4 px-3.5">
@@ -393,9 +279,6 @@ export function FeedPage() {
                     index={index}
                   />
                 ))}
-                <p className="pb-2 pt-3 text-center text-[0.7rem] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">
-                  That’s the table for today
-                </p>
               </div>
             )}
           </>

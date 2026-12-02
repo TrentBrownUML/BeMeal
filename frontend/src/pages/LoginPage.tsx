@@ -6,7 +6,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { AuthScreen } from '@/components/AuthScreen';
-import { AuthPitch } from '@/components/AuthPitch';
 import { FormAlert } from '@/components/FormAlert';
 import { Splash } from '@/components/Splash';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -142,7 +141,6 @@ export function LoginPage() {
           )}
         </Button>
       </form>
-      <AuthPitch />
     </AuthScreen>
   );
 }

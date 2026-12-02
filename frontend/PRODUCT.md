@@ -55,9 +55,16 @@ Confirmed, implemented capabilities:
 
 Explicitly undecided / open:
 
-- Whether "one plate per slot per day" and "no likes, no comments" are permanent
-  product rules or simply the current shape. The user confirmed only the
-  unlock-on-post gate and home-screen PWA use as firm commitments.
+- Whether "one plate per slot per day" is a permanent product rule or simply the
+  current shape. The user confirmed only the unlock-on-post gate and home-screen
+  PWA use as firm commitments.
+- How positive-only signals should work in practice (presence of likes, ordering
+  or ranking, per-plate vs. per-person). The stance is settled — upvotes yes,
+  downvotes no — but nothing is designed or built.
+- Preferred cuisines: cuisine is already returned by analysis and stored with each
+  meal, but the feed does not display it. The intended future direction is to use
+  it to learn or let people set preferred cuisines; no design or storage for
+  per-user preferences exists yet.
 - Saved recipes: a `SavedRecipe` entity exists in the backend with no UI. Status is
   undecided; a possible future direction is requesting or saving recipes rather
   than a plain bookmark.
@@ -87,7 +94,10 @@ Explicitly undecided / open:
 3. **Low effort beats high fidelity.** A plate must be postable in seconds, on a
    phone, without a caption or a review step.
 4. **The table has manners.** Copy stays hospitable, and analysis stays factual —
-   no health claims, no scoring people's food.
+   no health claims and no health or diet scoring. Social signals are positive-only:
+   likes or upvotes are allowed so good plates can rise; there are no downvotes or
+   dislikes. (No voting UI ships yet; this is a direction, not an implemented
+   capability.)
 5. **Earn the home screen.** Behave like an installed app: fast, full-screen, safe
    with the notch and home indicator, and honest about install state.
 

@@ -19,21 +19,6 @@ import { useFeed } from '@/features/feed/useFeed';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import { cn, initialsFromEmail } from '@/lib/utils';
 
-const steps = [
-  {
-    title: 'Post one plate',
-    body: 'Snap breakfast, lunch, or dinner. One photo per meal.',
-  },
-  {
-    title: 'Unlock the table',
-    body: 'Your first plate opens everyone’s feed for the day.',
-  },
-  {
-    title: 'See the day',
-    body: 'Browse what the whole table is eating. No likes, no noise.',
-  },
-];
-
 export function ProfilePage() {
   const { user, signOut } = useAuth();
   const { showToast } = useToast();
@@ -66,11 +51,7 @@ export function ProfilePage() {
 
   return (
     <div className="animate-fade-in">
-      <PageHeader
-        eyebrow="Your corner"
-        title="You"
-        description="Your account, your plate, and the rhythm of the day."
-      />
+      <PageHeader eyebrow="Account" title="You" />
 
       <div className="space-y-4 px-4">
         <section className="relative overflow-hidden rounded-[1.9rem] bg-gradient-to-br from-[oklch(0.73_0.17_55)] to-[oklch(0.57_0.17_32)] p-5 text-primary-foreground shadow-lift">
@@ -88,10 +69,6 @@ export function ProfilePage() {
             </span>
             <div className="min-w-0">
               <p className="truncate text-[0.95rem] font-semibold">{user?.email ?? 'Signed in'}</p>
-              <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-black/15 px-2.5 py-1 text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-white/90">
-                <CheckCircle2 className="size-3" />
-                BeMealer
-              </span>
             </div>
           </div>
         </section>
@@ -152,29 +129,6 @@ export function ProfilePage() {
         </section>
 
         <section className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft">
-          <div className="border-b border-border/60 px-4 py-3">
-            <p className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-              How BeMeal works
-            </p>
-          </div>
-          <ol className="divide-y divide-border/60">
-            {steps.map((step, index) => (
-              <li key={step.title} className="flex gap-3 px-4 py-3">
-                <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-primary/10 text-[0.7rem] font-bold text-primary">
-                  {index + 1}
-                </span>
-                <div>
-                  <p className="text-sm font-semibold">{step.title}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                    {step.body}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft">
           {canInstall ? (
             <button
               type="button"
@@ -224,10 +178,6 @@ export function ProfilePage() {
             </span>
           </button>
         </section>
-
-        <p className="pb-2 text-center text-[0.66rem] font-medium uppercase tracking-[0.16em] text-muted-foreground/60">
-          BeMeal · v0.1
-        </p>
       </div>
     </div>
   );

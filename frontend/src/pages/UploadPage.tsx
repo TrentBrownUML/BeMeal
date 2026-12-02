@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ImageIcon,
-  Lightbulb,
   RotateCcw,
   Send,
   Sparkles,
@@ -84,7 +83,6 @@ export function UploadPage() {
     return slots;
   }, [feed.data, user?.userId]);
 
-  const available = MEAL_SLOTS.filter((option) => !taken.has(option));
   const allTaken = taken.size === MEAL_SLOTS.length;
 
   // If the clock suggested a slot that is already posted, move to a free one.
@@ -265,15 +263,12 @@ export function UploadPage() {
                 <span className="relative mx-auto mt-1 block max-w-[26ch] text-sm leading-relaxed text-muted-foreground">
                   Open the camera and take one quick photo.
                 </span>
-                <span className="relative mt-4 inline-flex h-11 items-center justify-center rounded-xl bg-primary px-5 text-[0.95rem] font-semibold text-primary-foreground shadow-sm">
-                  Use camera
-                </span>
               </button>
 
               <Button
-                variant="outline"
+                variant="ghost"
                 size="lg"
-                className="w-full"
+                className="w-full text-muted-foreground"
                 onClick={() => {
                   tapHaptic(8);
                   libraryInput.current?.click();
@@ -289,37 +284,6 @@ export function UploadPage() {
                   {error}
                 </p>
               ) : null}
-
-              {taken.size > 0 ? (
-                <div className="rounded-2xl border border-border/60 bg-card/60 p-3.5">
-                  <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                    Already posted today
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {MEAL_SLOTS.filter((option) => taken.has(option)).map((option) => (
-                      <span
-                        key={option}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600/10 px-2.5 py-1 text-[0.72rem] font-semibold text-emerald-700"
-                      >
-                        <CheckCircle2 className="size-3.5" />
-                        {MEAL_SLOT_LABELS[option]}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="flex items-start gap-3 rounded-2xl border border-border/60 bg-card/60 p-3.5">
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
-                  <Lightbulb className="size-4" />
-                </span>
-                <div>
-                  <p className="text-sm font-semibold">A plate worth sharing</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                    Natural light, a top-down angle, and the whole plate in frame.
-                  </p>
-                </div>
-              </div>
             </div>
           )}
         </>
@@ -356,12 +320,7 @@ export function UploadPage() {
             </div>
 
             <div className="relative z-10 -mt-8 rounded-[1.75rem] border border-border/70 bg-card p-4 shadow-lift">
-              <div className="flex items-center justify-between">
-                <Label>Which meal?</Label>
-                <span className="text-[0.68rem] font-medium text-muted-foreground">
-                  {available.length} {available.length === 1 ? 'slot' : 'slots'} left today
-                </span>
-              </div>
+              <Label>Which meal?</Label>
 
               <div className="mt-2 grid grid-cols-3 gap-2">
                 {MEAL_SLOTS.map((option) => {
@@ -459,10 +418,6 @@ export function UploadPage() {
               ) : null}
             </div>
           </div>
-          <p className="px-8 pb-6 pt-3 text-center text-[0.68rem] leading-relaxed text-muted-foreground">
-            Photos are analyzed automatically to name the dish. No likes, no comments — just the
-            table.
-          </p>
         </>
       )}
     </div>
