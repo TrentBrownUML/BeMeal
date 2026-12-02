@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { Bemeal, DayEntity, MealEntity, SavedRecipeEntity, UserEntity } from './index';
+import {
+  Bemeal,
+  DayEntity,
+  DaySlotEntity,
+  MealEntity,
+  SavedRecipeEntity,
+  UserEntity,
+} from './index';
 
 describe('electrodb entities', () => {
   it('writes the documented meal key layout', () => {
@@ -60,6 +67,22 @@ describe('electrodb entities', () => {
     expect(
       SavedRecipeEntity.put({ userId: 'user-1', recipeId: 'recipe-1' }).params().Item,
     ).toMatchObject({ pk: 'USER#user-1', sk: 'SAVED#recipe-1' });
+  });
+
+  it('claims a slot with a conditional create', () => {
+    const params = DaySlotEntity.create({
+      userId: 'user-1',
+      mealDate: '2026-12-01',
+      slot: 'lunch',
+      mealId: 'meal-1',
+    }).params();
+
+    expect(params.Item).toMatchObject({
+      pk: 'USER#user-1#2026-12-01',
+      sk: 'SLOT#lunch',
+      mealId: 'meal-1',
+    });
+    expect(params.ConditionExpression).toContain('attribute_not_exists');
   });
 
   it('builds a meal + unlock transaction through the service', () => {

@@ -1,0 +1,195 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ddb } from '../lib/dynamo';
+import {
+  FeedLockedError,
+  MealNotFoundError,
+  SlotTakenError,
+  createMeal,
+  getFeed,
+  getMeal,
+  getRequiredMeal,
+  isDayUnlocked,
+  listFeed,
+  listUserDayMeals,
+} from './index';
+
+interface MockCommand {
+  constructor: { name: string };
+  input: {
+    Key?: Record<string, string>;
+    IndexName?: string;
+    ConsistentRead?: boolean;
+    ExpressionAttributeValues?: Record<string, string>;
+    TransactItems?: Array<{
+      Put?: { Item?: Record<string, unknown>; ConditionExpression?: string };
+    }>;
+  };
+}
+
+const mealItem = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+  pk: 'MEAL#meal-1',
+  sk: 'META',
+  __edb_e__: 'meal',
+  __edb_v__: '1',
+  mealId: 'meal-1',
+  userId: 'user-1',
+  mealDate: '2026-12-01',
+  slot: 'lunch',
+  imageKey: 'meals/user-1/2026-12-01/meal-1.jpg',
+  createdAt: '2026-12-01T12:00:00.000Z',
+  analysisStatus: 'pending',
+  ...overrides,
+});
+
+const mockSend = (handler: (command: MockCommand) => unknown) =>
+  vi
+    .spyOn(ddb, 'send')
+    .mockImplementation(async (command) => handler(command as unknown as MockCommand) as never);
+
+const firstCommand = (send: ReturnType<typeof mockSend>): MockCommand =>
+  send.mock.calls[0]?.[0] as unknown as MockCommand;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('meal repository', () => {
+  it('returns a stored meal without internal attributes', async () => {
+    const send = mockSend(() => ({ Item: mealItem() }));
+
+    const meal = await getMeal('meal-1');
+
+    expect(meal).toMatchObject({
+      mealId: 'meal-1',
+      userId: 'user-1',
+      mealDate: '2026-12-01',
+      slot: 'lunch',
+      analysisStatus: 'pending',
+    });
+    expect(meal).not.toHaveProperty('pk');
+    expect(meal).not.toHaveProperty('__edb_v__');
+    expect(firstCommand(send).input.ConsistentRead).toBe(true);
+  });
+
+  it('returns null for a missing meal and throws when required', async () => {
+    mockSend(() => ({}));
+
+    expect(await getMeal('missing')).toBeNull();
+    await expect(getRequiredMeal('missing')).rejects.toBeInstanceOf(MealNotFoundError);
+  });
+
+  it('reads the unlock gate with a strongly consistent read', async () => {
+    const send = mockSend(() => ({
+      Item: {
+        pk: 'USER#user-1',
+        sk: 'DAY#2026-12-01',
+        __edb_e__: 'day',
+        __edb_v__: '1',
+        userId: 'user-1',
+        mealDate: '2026-12-01',
+        unlockedAt: '2026-12-01T12:00:00.000Z',
+      },
+    }));
+
+    await expect(isDayUnlocked('user-1', '2026-12-01')).resolves.toBe(true);
+    expect(firstCommand(send).input.ConsistentRead).toBe(true);
+  });
+
+  it('merges the three slot queries chronologically', async () => {
+    const send = mockSend((command) => {
+      const pk = command.input.ExpressionAttributeValues?.[':pk'];
+      if (pk === 'FEED#2026-12-01#breakfast') {
+        return {
+          Items: [
+            mealItem({
+              mealId: 'breakfast-meal',
+              slot: 'breakfast',
+              createdAt: '2026-12-01T08:00:00.000Z',
+            }),
+          ],
+        };
+      }
+      if (pk === 'FEED#2026-12-01#lunch') {
+        return {
+          Items: [
+            mealItem({
+              mealId: 'lunch-meal',
+              slot: 'lunch',
+              createdAt: '2026-12-01T12:00:00.000Z',
+            }),
+          ],
+        };
+      }
+      return { Items: [] };
+    });
+
+    const meals = await listFeed('2026-12-01');
+
+    expect(meals.map((meal) => meal.mealId)).toEqual(['breakfast-meal', 'lunch-meal']);
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+
+  it('sorts a user-day query oldest first', async () => {
+    mockSend(() => ({
+      Items: [
+        mealItem({ mealId: 'later', createdAt: '2026-12-01T12:00:00.000Z' }),
+        mealItem({ mealId: 'earlier', createdAt: '2026-12-01T08:00:00.000Z' }),
+      ],
+    }));
+
+    const meals = await listUserDayMeals('user-1', '2026-12-01');
+
+    expect(meals.map((meal) => meal.mealId)).toEqual(['earlier', 'later']);
+  });
+
+  it('refuses to return a feed that is still locked', async () => {
+    mockSend(() => ({}));
+
+    await expect(getFeed('user-1', '2026-12-01')).rejects.toBeInstanceOf(FeedLockedError);
+  });
+
+  it('creates a meal, day unlock, and slot claim in one transaction', async () => {
+    const send = mockSend(() => ({}));
+
+    const meal = await createMeal({
+      userId: 'user-1',
+      mealDate: '2026-12-01',
+      slot: 'lunch',
+      caption: 'tacos',
+    });
+
+    expect(meal).toMatchObject({
+      userId: 'user-1',
+      mealDate: '2026-12-01',
+      slot: 'lunch',
+      caption: 'tacos',
+      analysisStatus: 'pending',
+    });
+    expect(meal.imageKey).toBe(`meals/user-1/2026-12-01/${meal.mealId}.jpg`);
+
+    const items = firstCommand(send).input.TransactItems ?? [];
+    expect(items.map((item) => item.Put?.Item?.sk)).toEqual([
+      'META',
+      'DAY#2026-12-01',
+      'SLOT#lunch',
+    ]);
+    const slotClaim = items.find((item) => item.Put?.Item?.sk === 'SLOT#lunch');
+    expect(slotClaim?.Put?.ConditionExpression).toContain('attribute_not_exists');
+  });
+
+  it('turns a canceled transaction into SlotTakenError', async () => {
+    mockSend(() => {
+      throw {
+        CancellationReasons: [
+          { Code: 'None' },
+          { Code: 'None' },
+          { Code: 'ConditionalCheckFailed' },
+        ],
+      };
+    });
+
+    await expect(
+      createMeal({ userId: 'user-1', mealDate: '2026-12-01', slot: 'lunch' }),
+    ).rejects.toBeInstanceOf(SlotTakenError);
+  });
+});

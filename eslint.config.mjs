@@ -35,4 +35,28 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Routes own auth, validation, and HTTP mapping. Persistence lives in repositories.
+    files: ['backend/src/api/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                'electrodb',
+                '@aws-sdk/*',
+                '@aws-sdk/**',
+                '**/entities',
+                '**/entities/**',
+                '**/lib/dynamo',
+              ],
+              message: 'API routes must go through backend/src/repositories.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

@@ -2,6 +2,7 @@ import { Service } from 'electrodb';
 import { config } from '../lib/config';
 import { ddb } from '../lib/dynamo';
 import { DayEntity } from './day';
+import { DaySlotEntity } from './day-slot';
 import { MealEntity } from './meal';
 import { SavedRecipeEntity } from './saved-recipe';
 import { UserEntity } from './user';
@@ -19,6 +20,7 @@ export const Bemeal = new Service(
   {
     User: UserEntity,
     Day: DayEntity,
+    DaySlot: DaySlotEntity,
     Meal: MealEntity,
     SavedRecipe: SavedRecipeEntity,
   },
