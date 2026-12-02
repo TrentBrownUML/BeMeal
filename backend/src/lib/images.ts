@@ -1,9 +1,6 @@
 import { IMAGE_PREFIX } from '@bemeal/shared';
 
-/**
- * S3 key for a meal photo. CloudFront serves the same path at
- * /meals/{userId}/{date}/{mealId}.jpg .
- */
+/** Private S3 key for a meal photo; access is granted by signing a short-lived URL. */
 export const mealImageKey = (
   userId: string,
   mealDate: string,

@@ -30,7 +30,7 @@ import { useDeleteMeal, useMeal, useUpdateMeal } from '@/features/meal/useMeal';
 import { useMe } from '@/features/profile/useProfile';
 import { useReport } from '@/features/social/useSocial';
 import { ApiError } from '@/lib/api';
-import { cn, formatShortDate, formatTime, initialsFromEmail } from '@/lib/utils';
+import { cn, formatShortDate, formatTime, initialsFromName } from '@/lib/utils';
 
 function AnalysisSection({ meal }: { meal: FeedMeal }) {
   const analyzing = meal.analysisStatus === 'pending' || meal.analysisStatus === 'in_progress';
@@ -404,7 +404,7 @@ export function PlateDetailPage() {
               />
             ) : (
               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-accent-foreground ring-1 ring-black/5">
-                {initialsFromEmail(author.displayName)}
+                {initialsFromName(author.displayName)}
               </span>
             )}
             <span className="min-w-0">

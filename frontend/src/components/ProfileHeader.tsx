@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { BadgeCheck, LockKeyhole } from 'lucide-react';
 import type { UserProfile } from '@bemeal/shared';
-import { initialsFromEmail } from '@/lib/utils';
+import { initialsFromName } from '@/lib/utils';
 
 export function ProfileAvatar({
   profile,
@@ -24,7 +24,7 @@ export function ProfileAvatar({
     <span
       className={`${className} grid shrink-0 place-items-center rounded-full bg-white/20 font-bold text-white ring-1 ring-white/30`}
     >
-      {initialsFromEmail(profile.displayName)}
+      {initialsFromName(profile.displayName)}
     </span>
   );
 }

@@ -158,7 +158,7 @@ export const api = {
       token,
     }),
   completeMeal: (token: string, mealId: string, body: { caption?: string }) =>
-    request<void>(`/v1/meals/${mealId}/complete`, {
+    request<void>(`/v1/meals/${encodeURIComponent(mealId)}/complete`, {
       method: 'POST',
       body: JSON.stringify(body),
       token,

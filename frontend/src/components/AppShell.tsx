@@ -2,7 +2,7 @@ import { Link, Outlet } from 'react-router-dom';
 import { BottomNav } from './BottomNav';
 import { BrandWordmark } from './Brand';
 import { useMe } from '@/features/profile/useProfile';
-import { initialsFromEmail } from '@/lib/utils';
+import { initialsFromName } from '@/lib/utils';
 
 export function AppShell() {
   const me = useMe();
@@ -28,7 +28,7 @@ export function AppShell() {
               {me.data?.avatarUrl ? (
                 <img src={me.data.avatarUrl} alt="" className="size-full object-cover" />
               ) : (
-                initialsFromEmail(me.data?.displayName)
+                initialsFromName(me.data?.displayName)
               )}
             </Link>
           </div>

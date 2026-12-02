@@ -16,7 +16,7 @@ import {
   formatFeedDate,
   formatShortDate,
   formatTime,
-  initialsFromEmail,
+  initialsFromName,
   todayIso,
 } from '@/lib/utils';
 
@@ -126,7 +126,7 @@ function MealCard({
                 />
               ) : (
                 <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/15 text-[0.68rem] font-bold text-white ring-1 ring-white/20 backdrop-blur">
-                  {initialsFromEmail(author.displayName)}
+                  {initialsFromName(author.displayName)}
                 </span>
               )}
               <span className="min-w-0">

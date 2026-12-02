@@ -49,15 +49,6 @@ export function withCors(
   return { ...response, headers };
 }
 
-/** Placeholder used by every route the team has not built yet. */
-export function notImplemented(feature: string): APIGatewayProxyStructuredResultV2 {
-  return errorResponse(
-    501,
-    'not_implemented',
-    `${feature} is not implemented yet. See docs/architecture.md for the intended flow.`,
-  );
-}
-
 export function parseJsonBody<T>(rawBody: string | undefined, schema: ZodType<T>): T {
   if (!rawBody) throw new HttpError(400, 'invalid_body', 'Request body is required.');
   let parsed: unknown;

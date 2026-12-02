@@ -49,8 +49,8 @@ export function formatTime(iso: string): string {
   }).format(value);
 }
 
-export function initialsFromEmail(email: string | null | undefined): string {
-  const source = email?.trim();
+export function initialsFromName(name: string | null | undefined): string {
+  const source = name?.trim();
   if (!source) return '?';
   return source.slice(0, 1).toUpperCase();
 }
@@ -61,16 +61,4 @@ export function suggestMealSlot(date = new Date()): MealSlot {
   if (hour < 11) return 'breakfast';
   if (hour < 16) return 'lunch';
   return 'dinner';
-}
-
-export function greeting(date = new Date()): string {
-  const hour = date.getHours();
-  if (hour < 5) return 'Late-night bite';
-  if (hour < 12) return 'Good morning';
-  if (hour < 18) return 'Good afternoon';
-  return 'Good evening';
-}
-
-export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
-  return `${count} ${count === 1 ? singular : plural}`;
 }

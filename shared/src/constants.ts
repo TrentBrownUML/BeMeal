@@ -20,5 +20,5 @@ export const DEFAULT_APP_TIMEZONE = 'America/New_York';
 export const ANALYSIS_STATUSES = ['pending', 'in_progress', 'complete', 'failed'] as const;
 export type AnalysisStatus = (typeof ANALYSIS_STATUSES)[number];
 
-// S3 prefix for meal photos, CloudFront serves from this path
+// S3 prefix for meal photos.
 export const IMAGE_PREFIX = 'meals';
