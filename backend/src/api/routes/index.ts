@@ -3,7 +3,7 @@ import { avatarCompleteRoute, avatarUploadRoute } from './avatar';
 import { blockRoute, blockedListRoute, unblockRoute } from './block';
 import { completeMealRoute } from './complete-meal';
 import { createMealRoute } from './create-meal';
-import { feedRoute, friendsFeedRoute, popularFeedRoute } from './feed';
+import { friendsFeedRoute, popularFeedRoute } from './feed';
 import { getMealRoute } from './get-meal';
 import {
   acceptFollowRequestRoute,
@@ -34,7 +34,6 @@ export const routes: Record<string, RouteHandler> = {
   'POST /v1/me/follow-requests/{handle}/accept': acceptFollowRequestRoute,
   'POST /v1/me/follow-requests/{handle}/decline': declineFollowRequestRoute,
   'GET /v1/me/blocks': blockedListRoute,
-  'GET /v1/feed': feedRoute,
   'GET /v1/feed/friends': friendsFeedRoute,
   'GET /v1/feed/popular': popularFeedRoute,
   'GET /v1/users/{handle}': userRoute,

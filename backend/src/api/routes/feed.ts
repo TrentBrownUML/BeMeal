@@ -26,6 +26,5 @@ async function feedFor(event: Parameters<RouteHandler>[0], popular: boolean) {
   }
 }
 
-export const feedRoute: RouteHandler = (event) => feedFor(event, false);
 export const friendsFeedRoute: RouteHandler = (event) => feedFor(event, false);
 export const popularFeedRoute: RouteHandler = (event) => feedFor(event, true);

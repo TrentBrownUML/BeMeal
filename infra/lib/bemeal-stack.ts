@@ -41,7 +41,8 @@ export class BeMealStack extends cdk.Stack {
       autoDeleteObjects: true,
     });
 
-    // Meal photos live in their own bucket and are served through CloudFront.
+    // Meal and avatar photos live here. The API signs short-lived GET URLs after
+    // its visibility check, so the bucket itself stays private.
     const imagesBucket = new s3.Bucket(this, 'ImagesBucket', {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       encryption: s3.BucketEncryption.S3_MANAGED,
@@ -306,7 +307,6 @@ export class BeMealStack extends cdk.Stack {
         methods: [apigwv2.HttpMethod.POST],
       },
       { path: '/v1/me/blocks', methods: [apigwv2.HttpMethod.GET] },
-      { path: '/v1/feed', methods: [apigwv2.HttpMethod.GET] },
       { path: '/v1/feed/friends', methods: [apigwv2.HttpMethod.GET] },
       { path: '/v1/feed/popular', methods: [apigwv2.HttpMethod.GET] },
       { path: '/v1/users/{handle}', methods: [apigwv2.HttpMethod.GET] },
