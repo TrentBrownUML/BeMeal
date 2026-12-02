@@ -1,17 +1,53 @@
 import type { RouteHandler } from '../../lib/types';
+import { avatarCompleteRoute, avatarUploadRoute } from './avatar';
+import { blockRoute, blockedListRoute, unblockRoute } from './block';
 import { completeMealRoute } from './complete-meal';
 import { createMealRoute } from './create-meal';
-import { getFeed } from './get-feed';
+import { feedRoute, friendsFeedRoute, popularFeedRoute } from './feed';
+import {
+  acceptFollowRequestRoute,
+  declineFollowRequestRoute,
+  followRequestsRoute,
+  followRoute,
+  followersRoute,
+  followingRoute,
+  unfollowRoute,
+} from './follow';
 import { health } from './health';
 import { likeMealRoute, unlikeMealRoute } from './like-meal';
 import { me } from './me';
+import { reportRoute } from './report';
+import { updateMealRoute, deleteMealRoute } from './update-meal';
+import { updateMeRoute } from './update-me';
+import { userRoute } from './user';
+import { userMealsRoute } from './user-meals';
 
 // Paths mirror infra/lib/bemeal-stack.ts
 export const routes: Record<string, RouteHandler> = {
   'GET /health': health,
   'GET /v1/me': me,
-  'GET /v1/feed': getFeed,
+  'PATCH /v1/me': updateMeRoute,
+  'POST /v1/me/avatar': avatarUploadRoute,
+  'POST /v1/me/avatar/complete': avatarCompleteRoute,
+  'GET /v1/me/follow-requests': followRequestsRoute,
+  'POST /v1/me/follow-requests/{handle}/accept': acceptFollowRequestRoute,
+  'POST /v1/me/follow-requests/{handle}/decline': declineFollowRequestRoute,
+  'GET /v1/me/blocks': blockedListRoute,
+  'GET /v1/feed': feedRoute,
+  'GET /v1/feed/friends': friendsFeedRoute,
+  'GET /v1/feed/popular': popularFeedRoute,
+  'GET /v1/users/{handle}': userRoute,
+  'GET /v1/users/{handle}/meals': userMealsRoute,
+  'GET /v1/users/{handle}/followers': followersRoute,
+  'GET /v1/users/{handle}/following': followingRoute,
+  'POST /v1/users/{handle}/follow': followRoute,
+  'DELETE /v1/users/{handle}/follow': unfollowRoute,
+  'POST /v1/users/{handle}/block': blockRoute,
+  'DELETE /v1/users/{handle}/block': unblockRoute,
+  'POST /v1/reports': reportRoute,
   'POST /v1/meals': createMealRoute,
+  'PATCH /v1/meals/{mealId}': updateMealRoute,
+  'DELETE /v1/meals/{mealId}': deleteMealRoute,
   'POST /v1/meals/{mealId}/complete': completeMealRoute,
   'POST /v1/meals/{mealId}/like': likeMealRoute,
   'DELETE /v1/meals/{mealId}/like': unlikeMealRoute,
