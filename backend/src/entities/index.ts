@@ -1,7 +1,11 @@
+export { BlockEntity } from './block';
 export { DayEntity } from './day';
 export { DaySlotEntity } from './day-slot';
+export { FollowEntity } from './follow';
+export { HandleEntity } from './handle';
 export { LikeEntity } from './like';
 export { MealEntity } from './meal';
+export { ReportEntity } from './report';
 export { SavedRecipeEntity } from './saved-recipe';
 export { Bemeal } from './service';
 export { UserEntity } from './user';

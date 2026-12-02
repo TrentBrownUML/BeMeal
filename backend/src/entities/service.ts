@@ -1,10 +1,14 @@
 import { Service } from 'electrodb';
 import { config } from '../lib/config';
 import { ddb } from '../lib/dynamo';
+import { BlockEntity } from './block';
 import { DayEntity } from './day';
 import { DaySlotEntity } from './day-slot';
+import { FollowEntity } from './follow';
+import { HandleEntity } from './handle';
 import { LikeEntity } from './like';
 import { MealEntity } from './meal';
+import { ReportEntity } from './report';
 import { SavedRecipeEntity } from './saved-recipe';
 import { UserEntity } from './user';
 
@@ -20,6 +24,10 @@ import { UserEntity } from './user';
 export const Bemeal = new Service(
   {
     User: UserEntity,
+    Handle: HandleEntity,
+    Follow: FollowEntity,
+    Block: BlockEntity,
+    Report: ReportEntity,
     Day: DayEntity,
     DaySlot: DaySlotEntity,
     Meal: MealEntity,

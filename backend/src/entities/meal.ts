@@ -1,4 +1,4 @@
-import { ANALYSIS_STATUSES, MEAL_SLOTS } from '@bemeal/shared';
+import { ANALYSIS_STATUSES, MEAL_AUDIENCES, MEAL_SLOTS } from '@bemeal/shared';
 import { Entity } from 'electrodb';
 import { config } from '../lib/config';
 import { ddb } from '../lib/dynamo';
@@ -45,6 +45,8 @@ export const MealEntity = new Entity(
       // Denormalized positive-only counter, kept in step with Like items by a
       // transaction. Optional so meals written before likes existed still read.
       likeCount: { type: 'number', required: false, default: 0 },
+      // Who may see the plate. Older items default to public.
+      audience: { type: MEAL_AUDIENCES, required: false, default: 'public' },
     },
     indexes: {
       primary: {
@@ -86,6 +88,24 @@ export const MealEntity = new Entity(
           casing: 'none',
           composite: ['slot'],
           template: 'SLOT#${slot}',
+        },
+      },
+      // A user's plates across days, newest first. Built from attributes that
+      // already exist, so DynamoDB backfills it for older meals automatically.
+      userTimeline: {
+        index: 'gsi6',
+        projection: 'all',
+        pk: {
+          field: 'gsi6pk',
+          casing: 'none',
+          composite: ['userId'],
+          template: 'USER#${userId}',
+        },
+        sk: {
+          field: 'gsi6sk',
+          casing: 'none',
+          composite: ['createdAt', 'mealId'],
+          template: '${createdAt}#${mealId}',
         },
       },
     },
