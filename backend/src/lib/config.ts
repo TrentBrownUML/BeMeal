@@ -8,7 +8,6 @@ function env(name: string, fallback: string): string {
 export const config = {
   tableName: env('TABLE_NAME', 'BeMeal'),
   imageBucket: env('IMAGE_BUCKET', ''),
-  imageBaseUrl: env('IMAGE_BASE_URL', ''),
   appTimezone: env('APP_TIMEZONE', DEFAULT_APP_TIMEZONE),
   allowedOrigins: env('ALLOWED_ORIGINS', 'http://localhost:5173,http://localhost:4173')
     .split(',')

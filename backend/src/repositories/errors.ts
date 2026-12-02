@@ -31,3 +31,27 @@ export class SlotTakenError extends RepositoryError {
     super('slot_taken', `A ${slot} meal already exists for ${mealDate}.`);
   }
 }
+
+export class ProfileNotFoundError extends RepositoryError {
+  constructor(readonly handleOrId: string) {
+    super('profile_not_found', `No profile was found for ${handleOrId}.`);
+  }
+}
+
+export class HandleTakenError extends RepositoryError {
+  constructor(readonly handle: string) {
+    super('handle_taken', `The handle @${handle} is already taken.`);
+  }
+}
+
+export class CannotFollowSelfError extends RepositoryError {
+  constructor() {
+    super('cannot_follow_self', 'You cannot follow yourself.');
+  }
+}
+
+export class BlockedError extends RepositoryError {
+  constructor() {
+    super('blocked', 'This account is not available.');
+  }
+}
