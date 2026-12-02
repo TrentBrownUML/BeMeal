@@ -6,6 +6,8 @@ import type { RouteHandler } from '../../lib/types';
 import {
   MealNotFoundError,
   addLike,
+  canViewMealForUser,
+  getRequiredMeal,
   isDayUnlocked,
   removeLike,
   type LikeState,
@@ -48,5 +50,11 @@ function withMealId(change: (userId: string, mealId: string) => Promise<LikeStat
   };
 }
 
-export const likeMealRoute = withMealId(addLike);
+async function likeVisibleMeal(userId: string, mealId: string): Promise<LikeState> {
+  const meal = await getRequiredMeal(mealId);
+  if (!(await canViewMealForUser(userId, meal))) throw new MealNotFoundError(mealId);
+  return addLike(userId, mealId);
+}
+
+export const likeMealRoute = withMealId(likeVisibleMeal);
 export const unlikeMealRoute = withMealId(removeLike);

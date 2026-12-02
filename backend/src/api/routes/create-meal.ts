@@ -4,7 +4,7 @@ import { config } from '../../lib/config';
 import { errorResponse, json, parseJsonBody } from '../../lib/http';
 import { dateInTimezone } from '../../lib/time';
 import type { RouteHandler } from '../../lib/types';
-import { SlotTakenError, createMeal, createMealUploadUrl } from '../../repositories';
+import { SlotTakenError, createMeal, createMealUploadUrl, ensureProfile } from '../../repositories';
 
 /**
  * Reserves a meal slot and returns a short-lived presigned PUT. The client
@@ -15,12 +15,17 @@ export const createMealRoute: RouteHandler = async (event) => {
   const body = parseJsonBody(event.body, createMealRequestSchema);
   const mealDate = dateInTimezone(config.appTimezone);
   const caption = body.caption?.trim();
+  const profile = await ensureProfile(auth.userId, auth.email);
+
+  // A private account cannot post publicly, even if a client asks.
+  const audience = profile.visibility === 'private' ? 'friends' : (body.audience ?? 'public');
 
   try {
     const meal = await createMeal({
       userId: auth.userId,
       mealDate,
       slot: body.slot,
+      audience,
       ...(caption ? { caption } : {}),
     });
     const upload = await createMealUploadUrl(meal.imageKey);
