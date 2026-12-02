@@ -59,7 +59,6 @@ export function UploadPage() {
               id="photo"
               type="file"
               accept="image/*"
-              capture="environment"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
               className="file:mr-3 file:rounded file:bg-secondary file:px-2 file:py-1"
             />
