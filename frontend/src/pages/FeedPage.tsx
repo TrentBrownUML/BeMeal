@@ -1,13 +1,14 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Camera, LockKeyhole, RefreshCw, Sparkles, Utensils } from 'lucide-react';
-import { MEAL_SLOTS, MEAL_SLOT_LABELS, type Meal } from '@bemeal/shared';
+import { Camera, Heart, LockKeyhole, RefreshCw, Sparkles, Utensils } from 'lucide-react';
+import { MEAL_SLOTS, MEAL_SLOT_LABELS, type FeedMeal, type Meal } from '@bemeal/shared';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/PageHeader';
 import { SlotIcon } from '@/components/SlotIcon';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useFeed } from '@/features/feed/useFeed';
+import { useLikeMeal } from '@/features/feed/useLikeMeal';
 import { usePullToRefresh } from '@/hooks/usePullToRefresh';
 import { ApiError } from '@/lib/api';
 import { imageUrl } from '@/lib/env';
@@ -44,7 +45,19 @@ function DishLine({ meal }: { meal: Meal }) {
   );
 }
 
-function MealCard({ meal, mine, index }: { meal: Meal; mine: boolean; index: number }) {
+function MealCard({
+  meal,
+  mine,
+  index,
+  onToggleLike,
+  likePending,
+}: {
+  meal: FeedMeal;
+  mine: boolean;
+  index: number;
+  onToggleLike: (mealId: string, liked: boolean) => void;
+  likePending: boolean;
+}) {
   const { user } = useAuth();
   const [imageFailed, setImageFailed] = useState(false);
   const author = mine ? 'You' : 'Table guest';
@@ -93,11 +106,34 @@ function MealCard({ meal, mine, index }: { meal: Meal; mine: boolean; index: num
             </p>
           ) : null}
 
-          <div className="mt-3 flex items-center gap-2">
-            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/15 text-[0.68rem] font-bold text-white ring-1 ring-white/20 backdrop-blur">
-              {initial}
-            </span>
-            <span className="text-xs font-medium text-white/85">{author}</span>
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/15 text-[0.68rem] font-bold text-white ring-1 ring-white/20 backdrop-blur">
+                {initial}
+              </span>
+              <span className="truncate text-xs font-medium text-white/85">{author}</span>
+            </div>
+
+            <button
+              type="button"
+              aria-pressed={meal.likedByMe}
+              aria-label={
+                meal.likedByMe
+                  ? `Remove like, ${meal.likeCount} likes`
+                  : `Like this plate, ${meal.likeCount} likes`
+              }
+              disabled={likePending}
+              onClick={() => onToggleLike(meal.mealId, !meal.likedByMe)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-black/25 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition active:scale-95 disabled:opacity-60"
+            >
+              <Heart
+                className={cn(
+                  'size-4 transition-colors',
+                  meal.likedByMe && 'fill-current text-rose-400',
+                )}
+              />
+              <span className="tabular-nums">{meal.likeCount}</span>
+            </button>
           </div>
         </div>
       </div>
@@ -183,6 +219,7 @@ function Notice({
 export function FeedPage() {
   const { user } = useAuth();
   const feed = useFeed();
+  const like = useLikeMeal();
   const { refetch } = feed;
   const refresh = useCallback(async () => {
     await refetch();
@@ -277,6 +314,8 @@ export function FeedPage() {
                     meal={meal}
                     mine={meal.userId === user?.userId}
                     index={index}
+                    onToggleLike={(mealId, liked) => like.mutate({ mealId, liked })}
+                    likePending={like.isPending && like.variables?.mealId === meal.mealId}
                   />
                 ))}
               </div>

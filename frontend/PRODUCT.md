@@ -52,15 +52,17 @@ Confirmed, implemented capabilities:
   `feed_locked`; posting the first meal writes the day marker that opens it.
 - One meal per slot per day is enforced server-side (`slot_taken`).
 - Captions are limited to 280 characters.
+- Positive-only likes: one like per person per plate, enforced by a conditional
+  write, with a count kept on the meal. There is no dislike or downvote path.
 
 Explicitly undecided / open:
 
 - Whether "one plate per slot per day" is a permanent product rule or simply the
   current shape. The user confirmed only the unlock-on-post gate and home-screen
   PWA use as firm commitments.
-- How positive-only signals should work in practice (presence of likes, ordering
-  or ranking, per-plate vs. per-person). The stance is settled — upvotes yes,
-  downvotes no — but nothing is designed or built.
+- How likes should affect ordering, if at all. The feed is still chronological:
+  counts are visible, but no plate rises or sinks yet. Options include ranking by
+  likes within the day or keeping the day's narrative and highlighting top plates.
 - Preferred cuisines: cuisine is already returned by analysis and stored with each
   meal, but the feed does not display it. The intended future direction is to use
   it to learn or let people set preferred cuisines; no design or storage for
@@ -96,8 +98,8 @@ Explicitly undecided / open:
 4. **The table has manners.** Copy stays hospitable, and analysis stays factual —
    no health claims and no health or diet scoring. Social signals are positive-only:
    likes or upvotes are allowed so good plates can rise; there are no downvotes or
-   dislikes. (No voting UI ships yet; this is a direction, not an implemented
-   capability.)
+   dislikes. Likes are implemented as a per-plate count; feed ordering is still
+   chronological.
 5. **Earn the home screen.** Behave like an installed app: fast, full-screen, safe
    with the notch and home indicator, and honest about install state.
 

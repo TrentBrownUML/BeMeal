@@ -1,4 +1,9 @@
-import type { CreateMealRequest, CreateMealResponse, FeedResponse } from '@bemeal/shared';
+import type {
+  CreateMealRequest,
+  CreateMealResponse,
+  FeedResponse,
+  LikeResponse,
+} from '@bemeal/shared';
 import { env } from './env';
 
 export class ApiError extends Error {
@@ -64,4 +69,8 @@ export const api = {
       body: JSON.stringify(body),
       token,
     }),
+  likeMeal: (token: string, mealId: string) =>
+    request<LikeResponse>(`/v1/meals/${mealId}/like`, { method: 'POST', token }),
+  unlikeMeal: (token: string, mealId: string) =>
+    request<LikeResponse>(`/v1/meals/${mealId}/like`, { method: 'DELETE', token }),
 };
