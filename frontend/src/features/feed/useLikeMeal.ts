@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FeedResponse, MealResponse } from '@bemeal/shared';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
+import { tokenOrThrow } from '@/lib/auth-token';
 import { feedQueryKey } from './useFeed';
 
 interface LikeVariables {
@@ -48,10 +49,7 @@ export function useLikeMeal() {
 
   return useMutation({
     mutationFn: async ({ mealId, liked }: LikeVariables) => {
-      const token = await getIdToken();
-      if (!token) {
-        throw new ApiError(401, 'unauthenticated', 'Your session expired. Please sign in again.');
-      }
+      const token = await tokenOrThrow(getIdToken);
       return liked ? api.likeMeal(token, mealId) : api.unlikeMeal(token, mealId);
     },
     onMutate: async (variables) => {

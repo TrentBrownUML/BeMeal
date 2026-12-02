@@ -3,14 +3,9 @@ import type { UpdateProfileRequest, UserProfile } from '@bemeal/shared';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { meQueryKey } from '@/features/profile/useProfile';
 import { api } from '@/lib/api';
+import { tokenOrThrow } from '@/lib/auth-token';
 import { prepareMealPhoto } from '@/lib/image';
 import { putToPresignedUrl } from '@/lib/upload';
-
-async function tokenOrThrow(getIdToken: () => Promise<string | null>): Promise<string> {
-  const token = await getIdToken();
-  if (!token) throw new Error('Your session expired. Please sign in again.');
-  return token;
-}
 
 export function useUpdateProfile() {
   const { getIdToken } = useAuth();

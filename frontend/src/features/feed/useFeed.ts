@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { api, ApiError } from '@/lib/api';
+import { tokenOrThrow } from '@/lib/auth-token';
 
 export type FeedKind = 'friends' | 'popular';
 
@@ -13,10 +14,7 @@ export function useFeed(kind: FeedKind) {
   return useQuery({
     queryKey: [...feedQueryKey, kind],
     queryFn: async () => {
-      const token = await getIdToken();
-      if (!token) {
-        throw new ApiError(401, 'unauthenticated', 'Your session expired. Please sign in again.');
-      }
+      const token = await tokenOrThrow(getIdToken);
       return kind === 'popular' ? api.feedPopular(token) : api.feedFriends(token);
     },
     // A locked feed is an expected state, not a transient failure.

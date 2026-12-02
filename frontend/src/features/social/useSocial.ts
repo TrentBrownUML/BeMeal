@@ -3,12 +3,7 @@ import type { FollowRequestList, FollowResponse } from '@bemeal/shared';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { meQueryKey } from '@/features/profile/useProfile';
 import { api } from '@/lib/api';
-
-async function tokenOrThrow(getIdToken: () => Promise<string | null>): Promise<string> {
-  const token = await getIdToken();
-  if (!token) throw new Error('Your session expired. Please sign in again.');
-  return token;
-}
+import { tokenOrThrow } from '@/lib/auth-token';
 
 function invalidateSocial(queryClient: ReturnType<typeof useQueryClient>, handle: string) {
   void queryClient.invalidateQueries({ queryKey: ['user', handle] });

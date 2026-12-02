@@ -32,6 +32,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { feedQueryKey, useFeed } from '@/features/feed/useFeed';
 import { useMe } from '@/features/profile/useProfile';
 import { api, ApiError } from '@/lib/api';
+import { tokenOrThrow } from '@/lib/auth-token';
 import { prepareMealPhoto } from '@/lib/image';
 import { tapHaptic } from '@/lib/haptics';
 import { putToPresignedUrl } from '@/lib/upload';
@@ -155,8 +156,7 @@ export function UploadPage() {
     setError(null);
 
     try {
-      const token = await getIdToken();
-      if (!token) throw new ApiError(401, 'unauthenticated', 'Your session expired.');
+      const token = await tokenOrThrow(getIdToken);
 
       setStage('preparing');
       const prepared = preparedFile ?? (await prepareMealPhoto(file));

@@ -3,17 +3,10 @@ import type { UpdateMealRequest } from '@bemeal/shared';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { feedQueryKey } from '@/features/feed/useFeed';
 import { meQueryKey } from '@/features/profile/useProfile';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
+import { tokenOrThrow } from '@/lib/auth-token';
 
 export const mealQueryKey = (mealId: string) => ['meal', mealId] as const;
-
-async function tokenOrThrow(getIdToken: () => Promise<string | null>): Promise<string> {
-  const token = await getIdToken();
-  if (!token) {
-    throw new ApiError(401, 'unauthenticated', 'Your session expired. Please sign in again.');
-  }
-  return token;
-}
 
 export function useMeal(mealId: string | undefined) {
   const { getIdToken, status } = useAuth();

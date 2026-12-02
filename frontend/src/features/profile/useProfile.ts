@@ -1,16 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
+import { tokenOrThrow } from '@/lib/auth-token';
 
 export const meQueryKey = ['me'] as const;
-
-async function tokenOrThrow(getIdToken: () => Promise<string | null>): Promise<string> {
-  const token = await getIdToken();
-  if (!token) {
-    throw new ApiError(401, 'unauthenticated', 'Your session expired. Please sign in again.');
-  }
-  return token;
-}
 
 export function useMe() {
   const { getIdToken, status } = useAuth();
