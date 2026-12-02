@@ -98,9 +98,16 @@ export class BeMealStack extends cdk.Stack {
       projectionType: dynamodb.ProjectionType.ALL,
     });
 
+    // GSI6 = one user's plates across days, for profile grids.
+    table.addGlobalSecondaryIndex({
+      indexName: 'gsi6',
+      partitionKey: { name: 'gsi6pk', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'gsi6sk', type: dynamodb.AttributeType.STRING },
+      projectionType: dynamodb.ProjectionType.ALL,
+    });
+
     // frontend
     const siteOrigin = origins.S3BucketOrigin.withOriginAccessControl(siteBucket);
-    const imagesOrigin = origins.S3BucketOrigin.withOriginAccessControl(imagesBucket);
 
     const securityHeaders = new cloudfront.ResponseHeadersPolicy(this, 'SecurityHeaders', {
       securityHeadersBehavior: {
@@ -125,15 +132,6 @@ export class BeMealStack extends cdk.Stack {
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
         responseHeadersPolicy: securityHeaders,
-      },
-      additionalBehaviors: {
-        // Image keys live at s3://<images>/meals/... and are served at /meals/... .
-        '/meals/*': {
-          origin: imagesOrigin,
-          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-          cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
-          allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD,
-        },
       },
       // Unknown paths need to render the app to avoid SPA issues
       errorResponses: [
@@ -237,12 +235,11 @@ export class BeMealStack extends cdk.Stack {
       runtime: cdk.aws_lambda.Runtime.NODEJS_22_X,
       architecture: cdk.aws_lambda.Architecture.ARM_64,
       memorySize: 512,
-      timeout: cdk.Duration.seconds(10),
+      timeout: cdk.Duration.seconds(20),
       description: 'BeMeal HTTP API',
       environment: {
         TABLE_NAME: table.tableName,
         IMAGE_BUCKET: imagesBucket.bucketName,
-        IMAGE_BASE_URL: `https://${distribution.distributionDomainName}`,
         APP_TIMEZONE: appTimezone,
         MAX_MEALS_PER_DAY: '3',
         ALLOWED_ORIGINS: [
@@ -293,41 +290,58 @@ export class BeMealStack extends cdk.Stack {
       integration: integration,
     });
 
-    // Everything under /v1 requires a valid Cognito access token
-    httpApi.addRoutes({
-      path: '/v1/me',
-      methods: [apigwv2.HttpMethod.GET],
-      integration,
-      authorizer: jwtAuthorizer,
-    });
+    // Everything under /v1 requires a valid Cognito access token. Paths mirror
+    // backend/src/api/routes/index.ts.
+    const protectedRoutes: Array<{ path: string; methods: apigwv2.HttpMethod[] }> = [
+      { path: '/v1/me', methods: [apigwv2.HttpMethod.GET, apigwv2.HttpMethod.PATCH] },
+      { path: '/v1/me/avatar', methods: [apigwv2.HttpMethod.POST] },
+      { path: '/v1/me/avatar/complete', methods: [apigwv2.HttpMethod.POST] },
+      { path: '/v1/me/follow-requests', methods: [apigwv2.HttpMethod.GET] },
+      {
+        path: '/v1/me/follow-requests/{handle}/accept',
+        methods: [apigwv2.HttpMethod.POST],
+      },
+      {
+        path: '/v1/me/follow-requests/{handle}/decline',
+        methods: [apigwv2.HttpMethod.POST],
+      },
+      { path: '/v1/me/blocks', methods: [apigwv2.HttpMethod.GET] },
+      { path: '/v1/feed', methods: [apigwv2.HttpMethod.GET] },
+      { path: '/v1/feed/friends', methods: [apigwv2.HttpMethod.GET] },
+      { path: '/v1/feed/popular', methods: [apigwv2.HttpMethod.GET] },
+      { path: '/v1/users/{handle}', methods: [apigwv2.HttpMethod.GET] },
+      { path: '/v1/users/{handle}/meals', methods: [apigwv2.HttpMethod.GET] },
+      { path: '/v1/users/{handle}/followers', methods: [apigwv2.HttpMethod.GET] },
+      { path: '/v1/users/{handle}/following', methods: [apigwv2.HttpMethod.GET] },
+      {
+        path: '/v1/users/{handle}/follow',
+        methods: [apigwv2.HttpMethod.POST, apigwv2.HttpMethod.DELETE],
+      },
+      {
+        path: '/v1/users/{handle}/block',
+        methods: [apigwv2.HttpMethod.POST, apigwv2.HttpMethod.DELETE],
+      },
+      { path: '/v1/reports', methods: [apigwv2.HttpMethod.POST] },
+      { path: '/v1/meals', methods: [apigwv2.HttpMethod.POST] },
+      {
+        path: '/v1/meals/{mealId}',
+        methods: [apigwv2.HttpMethod.PATCH, apigwv2.HttpMethod.DELETE],
+      },
+      { path: '/v1/meals/{mealId}/complete', methods: [apigwv2.HttpMethod.POST] },
+      {
+        path: '/v1/meals/{mealId}/like',
+        methods: [apigwv2.HttpMethod.POST, apigwv2.HttpMethod.DELETE],
+      },
+    ];
 
-    httpApi.addRoutes({
-      path: '/v1/feed',
-      methods: [apigwv2.HttpMethod.GET],
-      integration,
-      authorizer: jwtAuthorizer,
-    });
-
-    httpApi.addRoutes({
-      path: '/v1/meals',
-      methods: [apigwv2.HttpMethod.POST],
-      integration,
-      authorizer: jwtAuthorizer,
-    });
-
-    httpApi.addRoutes({
-      path: '/v1/meals/{mealId}/complete',
-      methods: [apigwv2.HttpMethod.POST],
-      integration,
-      authorizer: jwtAuthorizer,
-    });
-
-    httpApi.addRoutes({
-      path: '/v1/meals/{mealId}/like',
-      methods: [apigwv2.HttpMethod.POST, apigwv2.HttpMethod.DELETE],
-      integration,
-      authorizer: jwtAuthorizer,
-    });
+    for (const route of protectedRoutes) {
+      httpApi.addRoutes({
+        path: route.path,
+        methods: route.methods,
+        integration,
+        authorizer: jwtAuthorizer,
+      });
+    }
 
     // outputs
     const outputs: Record<string, { value: string; description?: string }> = {
@@ -358,10 +372,6 @@ export class BeMealStack extends cdk.Stack {
       SiteUrl: {
         value: `https://${distribution.distributionDomainName}`,
         description: 'BeMeal CloudFront URL',
-      },
-      ImageBaseUrl: {
-        value: `https://${distribution.distributionDomainName}`,
-        description: 'Prefix for meal image keys',
       },
       AppTimezone: {
         value: appTimezone,
