@@ -293,6 +293,13 @@ export class BeMealStack extends cdk.Stack {
       authorizer: jwtAuthorizer,
     });
 
+    httpApi.addRoutes({
+      path: '/v1/feed',
+      methods: [apigwv2.HttpMethod.GET],
+      integration,
+      authorizer: jwtAuthorizer,
+    });
+
     // outputs
     const outputs: Record<string, { value: string; description?: string }> = {
       ApiUrl: {

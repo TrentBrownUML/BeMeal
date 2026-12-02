@@ -1,3 +1,4 @@
+import type { CreateMealRequest, CreateMealResponse, FeedResponse } from '@bemeal/shared';
 import { env } from './env';
 
 export class ApiError extends Error {
@@ -50,4 +51,17 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 export const api = {
   health: () => request<{ ok: boolean; version: string; time: string }>('/health'),
   me: (token: string) => request<{ userId: string; email: string | null }>('/v1/me', { token }),
+  feed: (token: string) => request<FeedResponse>('/v1/feed', { token }),
+  createMeal: (token: string, body: CreateMealRequest) =>
+    request<CreateMealResponse>('/v1/meals', {
+      method: 'POST',
+      body: JSON.stringify(body),
+      token,
+    }),
+  completeMeal: (token: string, mealId: string, body: { caption?: string }) =>
+    request<void>(`/v1/meals/${mealId}/complete`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      token,
+    }),
 };

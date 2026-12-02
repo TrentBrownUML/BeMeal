@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isoDateSchema, mealSchema, mealSlotSchema } from './meal';
 
 // Every non-2xx response uses this envelope
 export const errorResponseSchema = z.object({
@@ -20,3 +21,29 @@ export const meResponseSchema = z.object({
   userId: z.string(),
   email: z.string().nullable(),
 });
+
+export const createMealRequestSchema = z.object({
+  slot: mealSlotSchema,
+  caption: z.string().max(280).optional(),
+});
+export type CreateMealRequest = z.infer<typeof createMealRequestSchema>;
+
+export const createMealResponseSchema = z.object({
+  mealId: z.string(),
+  imageKey: z.string(),
+  uploadUrl: z.string(),
+  expiresIn: z.number().int().positive(),
+});
+export type CreateMealResponse = z.infer<typeof createMealResponseSchema>;
+
+export const completeMealRequestSchema = z.object({
+  caption: z.string().max(280).optional(),
+});
+
+export const feedResponseSchema = z.object({
+  mealDate: isoDateSchema,
+  // False until the caller has posted at least one meal for mealDate.
+  unlocked: z.boolean(),
+  meals: z.array(mealSchema),
+});
+export type FeedResponse = z.infer<typeof feedResponseSchema>;
