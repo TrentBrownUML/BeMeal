@@ -39,7 +39,6 @@ const content = [
   `VITE_API_URL=${outputs.ApiUrl}`,
   `VITE_COGNITO_USER_POOL_ID=${outputs.UserPoolId}`,
   `VITE_COGNITO_CLIENT_ID=${outputs.UserPoolClientId}`,
-  `VITE_IMAGE_BASE_URL=${outputs.ImageBaseUrl}`,
   `VITE_APP_TIMEZONE=${outputs.AppTimezone}`,
   '',
 ].join('\n');

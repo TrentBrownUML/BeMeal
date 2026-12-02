@@ -1,8 +1,19 @@
 import type {
+  AvatarUploadResponse,
+  BlockResponse,
   CreateMealRequest,
   CreateMealResponse,
   FeedResponse,
+  FollowList,
+  FollowRequestList,
+  FollowResponse,
   LikeResponse,
+  ProfileSummary,
+  ReportRequest,
+  UpdateMealRequest,
+  UpdateProfileRequest,
+  UserProfile,
+  UserMealsResponse,
 } from '@bemeal/shared';
 import { env } from './env';
 
@@ -53,14 +64,94 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   return body as T;
 }
 
+const handlePath = (handle: string) => encodeURIComponent(handle);
+
 export const api = {
   health: () => request<{ ok: boolean; version: string; time: string }>('/health'),
-  me: (token: string) => request<{ userId: string; email: string | null }>('/v1/me', { token }),
-  feed: (token: string) => request<FeedResponse>('/v1/feed', { token }),
+  me: (token: string) => request<UserProfile>('/v1/me', { token }),
+  updateMe: (token: string, body: UpdateProfileRequest) =>
+    request<UserProfile>('/v1/me', {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+      token,
+    }),
+  avatarUpload: (token: string) =>
+    request<AvatarUploadResponse>('/v1/me/avatar', { method: 'POST', token }),
+  avatarComplete: (token: string, key: string) =>
+    request<UserProfile>('/v1/me/avatar/complete', {
+      method: 'POST',
+      body: JSON.stringify({ key }),
+      token,
+    }),
+
+  feedFriends: (token: string) => request<FeedResponse>('/v1/feed/friends', { token }),
+  feedPopular: (token: string) => request<FeedResponse>('/v1/feed/popular', { token }),
+
+  user: (token: string, handle: string) =>
+    request<UserProfile>(`/v1/users/${handlePath(handle)}`, { token }),
+  userMeals: (token: string, handle: string) =>
+    request<UserMealsResponse>(`/v1/users/${handlePath(handle)}/meals`, { token }),
+
+  follow: (token: string, handle: string) =>
+    request<FollowResponse>(`/v1/users/${handlePath(handle)}/follow`, {
+      method: 'POST',
+      token,
+    }),
+  unfollow: (token: string, handle: string) =>
+    request<FollowResponse>(`/v1/users/${handlePath(handle)}/follow`, {
+      method: 'DELETE',
+      token,
+    }),
+  followRequests: (token: string) =>
+    request<FollowRequestList>('/v1/me/follow-requests', { token }),
+  acceptFollowRequest: (token: string, handle: string) =>
+    request<{ accepted: boolean }>(`/v1/me/follow-requests/${handlePath(handle)}/accept`, {
+      method: 'POST',
+      token,
+    }),
+  declineFollowRequest: (token: string, handle: string) =>
+    request<{ declined: boolean }>(`/v1/me/follow-requests/${handlePath(handle)}/decline`, {
+      method: 'POST',
+      token,
+    }),
+  followers: (token: string, handle: string) =>
+    request<FollowList>(`/v1/users/${handlePath(handle)}/followers`, { token }),
+  following: (token: string, handle: string) =>
+    request<FollowList>(`/v1/users/${handlePath(handle)}/following`, { token }),
+
+  block: (token: string, handle: string) =>
+    request<BlockResponse>(`/v1/users/${handlePath(handle)}/block`, {
+      method: 'POST',
+      token,
+    }),
+  unblock: (token: string, handle: string) =>
+    request<BlockResponse>(`/v1/users/${handlePath(handle)}/block`, {
+      method: 'DELETE',
+      token,
+    }),
+  blocked: (token: string) => request<{ users: ProfileSummary[] }>('/v1/me/blocks', { token }),
+  report: (token: string, body: ReportRequest) =>
+    request<{ reportId: string }>('/v1/reports', {
+      method: 'POST',
+      body: JSON.stringify(body),
+      token,
+    }),
+
   createMeal: (token: string, body: CreateMealRequest) =>
     request<CreateMealResponse>('/v1/meals', {
       method: 'POST',
       body: JSON.stringify(body),
+      token,
+    }),
+  updateMeal: (token: string, mealId: string, body: UpdateMealRequest) =>
+    request<{ meal: unknown }>(`/v1/meals/${mealId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+      token,
+    }),
+  deleteMeal: (token: string, mealId: string) =>
+    request<{ deleted: boolean }>(`/v1/meals/${mealId}`, {
+      method: 'DELETE',
       token,
     }),
   completeMeal: (token: string, mealId: string, body: { caption?: string }) =>
