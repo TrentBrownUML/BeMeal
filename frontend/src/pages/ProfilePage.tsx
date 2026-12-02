@@ -1,40 +1,41 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Camera,
-  CheckCircle2,
-  ChevronRight,
-  Download,
-  LogOut,
-  Sparkles,
-  Utensils,
-} from 'lucide-react';
-import { MEAL_SLOTS, MEAL_SLOT_LABELS } from '@bemeal/shared';
+import { Camera, Download, LogOut, Pencil, Sparkles, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
-import { PageHeader } from '@/components/PageHeader';
-import { SlotIcon } from '@/components/SlotIcon';
+import { PlateGrid } from '@/components/PlateGrid';
+import { ProfileHeader, ProfileAvatar } from '@/components/ProfileHeader';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { useFeed } from '@/features/feed/useFeed';
+import { useMe, useUserMeals } from '@/features/profile/useProfile';
+import { useFollowDecision, useFollowRequests } from '@/features/social/useSocial';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
-import { cn, initialsFromEmail } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+
+function ProfileSkeleton() {
+  return (
+    <div className="px-4 pt-6" aria-busy="true" aria-label="Loading your profile">
+      <div className="skeleton h-[13.5rem] w-full rounded-[1.9rem]" />
+      <div className="skeleton mt-4 h-5 w-32 rounded-full" />
+      <div className="mt-3 grid grid-cols-3 gap-1.5">
+        {Array.from({ length: 6 }).map((_, index) => (
+          <div key={index} className="skeleton aspect-square rounded-xl" />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function ProfilePage() {
-  const { user, signOut } = useAuth();
+  const { signOut } = useAuth();
   const { showToast } = useToast();
-  const feed = useFeed();
+  const me = useMe();
+  const meals = useUserMeals(me.data?.handle);
+  const requests = useFollowRequests();
+  const decision = useFollowDecision();
   const { canInstall, install } = useInstallPrompt();
   const [confirming, setConfirming] = useState(false);
 
-  const posted = useMemo(() => {
-    const slots = new Set<string>();
-    for (const meal of feed.data?.meals ?? []) {
-      if (meal.userId === user?.userId) slots.add(meal.slot);
-    }
-    return slots;
-  }, [feed.data, user?.userId]);
-
-  const postedCount = posted.size;
+  const pendingRequests = useMemo(() => requests.data?.requests ?? [], [requests.data]);
 
   useEffect(() => {
     if (!confirming) return;
@@ -49,136 +50,161 @@ export function ProfilePage() {
     }
   }
 
+  if (me.isPending) return <ProfileSkeleton />;
+
+  if (me.error || !me.data) {
+    return (
+      <div className="px-5 pt-6">
+        <div className="rounded-2xl border border-border/70 bg-card p-5 text-center shadow-soft">
+          <p className="font-display text-xl">We couldn’t open your profile</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {me.error instanceof Error ? me.error.message : 'Try again in a moment.'}
+          </p>
+          <Button className="mt-4 w-full" onClick={() => void me.refetch()}>
+            Try again
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const profile = me.data;
+  const plates = meals.data?.meals ?? [];
+
   return (
-    <div className="animate-fade-in">
-      <PageHeader eyebrow="Account" title="You" />
+    <div className="animate-fade-in space-y-5 pb-6 pt-6">
+      <ProfileHeader
+        profile={profile}
+        actions={
+          <Button asChild variant="secondary" size="sm">
+            <Link to="/settings">
+              <Pencil className="size-4" />
+              Edit profile
+            </Link>
+          </Button>
+        }
+      />
 
-      <div className="space-y-4 px-4">
-        <section className="relative overflow-hidden rounded-[1.9rem] bg-gradient-to-br from-[oklch(0.73_0.17_55)] to-[oklch(0.57_0.17_32)] p-5 text-primary-foreground shadow-lift">
-          <span
-            aria-hidden
-            className="pointer-events-none absolute -right-8 -top-10 size-36 rounded-full bg-white/10"
-          />
-          <span
-            aria-hidden
-            className="pointer-events-none absolute -bottom-14 left-10 size-36 rounded-full bg-black/5"
-          />
-          <div className="relative flex items-center gap-3.5">
-            <span className="grid size-14 shrink-0 place-items-center rounded-full bg-white/20 text-xl font-bold ring-1 ring-white/25 backdrop-blur">
-              {initialsFromEmail(user?.email)}
+      {pendingRequests.length > 0 ? (
+        <section className="mx-4 rounded-2xl border border-border/70 bg-card p-4 shadow-soft">
+          <div className="flex items-center gap-2">
+            <span className="grid size-8 place-items-center rounded-full bg-accent text-accent-foreground">
+              <UserPlus className="size-4" />
             </span>
-            <div className="min-w-0">
-              <p className="truncate text-[0.95rem] font-semibold">{user?.email ?? 'Signed in'}</p>
-            </div>
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-border/70 bg-card p-4 shadow-soft">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="grid size-8 place-items-center rounded-full bg-accent text-accent-foreground">
-                <Utensils className="size-4" />
-              </span>
-              <h2 className="text-sm font-semibold">Today’s plates</h2>
-            </div>
-            <span className="text-[0.7rem] font-semibold tabular-nums text-muted-foreground">
-              {postedCount}/3
+            <h2 className="text-sm font-semibold">Follow requests</h2>
+            <span className="ml-auto rounded-full bg-primary px-2 py-0.5 text-[0.62rem] font-bold text-primary-foreground">
+              {pendingRequests.length}
             </span>
           </div>
-
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            {MEAL_SLOTS.map((slot) => {
-              const done = posted.has(slot);
-              return (
-                <div
-                  key={slot}
-                  className={cn(
-                    'flex flex-col items-center gap-1.5 rounded-xl border px-2 py-2.5 text-[0.72rem] font-semibold',
-                    done
-                      ? 'border-transparent bg-emerald-600/10 text-emerald-700'
-                      : 'border-border/70 bg-background/50 text-muted-foreground',
-                  )}
-                >
-                  {done ? (
-                    <CheckCircle2 className="size-[1.15rem]" />
-                  ) : (
-                    <SlotIcon slot={slot} className="size-[1.15rem]" />
-                  )}
-                  {MEAL_SLOT_LABELS[slot]}
-                  <span className="text-[0.56rem] font-medium uppercase tracking-wide opacity-75">
-                    {done ? 'Posted' : 'Open'}
-                  </span>
+          <ul className="mt-3 divide-y divide-border/60">
+            {pendingRequests.map((requester) => (
+              <li key={requester.userId} className="flex items-center gap-2.5 py-2.5">
+                <ProfileAvatar profile={requester} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">{requester.displayName}</p>
+                  <p className="truncate text-xs text-muted-foreground">@{requester.handle}</p>
                 </div>
-              );
-            })}
-          </div>
-
-          {postedCount < MEAL_SLOTS.length ? (
-            <Button asChild size="sm" className="mt-3 w-full">
-              <Link to="/upload">
-                <Camera className="size-4" />
-                Post a plate
-              </Link>
-            </Button>
-          ) : (
-            <p className="mt-3 flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600/8 py-2.5 text-xs font-semibold text-emerald-700">
-              <Sparkles className="size-3.5" />
-              All three plates posted today
-            </p>
-          )}
+                <Button
+                  size="sm"
+                  disabled={decision.isPending}
+                  onClick={() => decision.mutate({ handle: requester.handle, accept: true })}
+                >
+                  Accept
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={decision.isPending}
+                  onClick={() => decision.mutate({ handle: requester.handle, accept: false })}
+                >
+                  Decline
+                </Button>
+              </li>
+            ))}
+          </ul>
         </section>
+      ) : null}
 
-        <section className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft">
-          {canInstall ? (
-            <button
-              type="button"
-              onClick={() => void onInstall()}
-              className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-left transition active:bg-accent/50"
-            >
-              <span className="grid size-9 place-items-center rounded-full bg-accent text-accent-foreground">
-                <Download className="size-4" />
-              </span>
-              <span className="flex-1">
-                <span className="block text-sm font-semibold">Add to home screen</span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">
-                  Open BeMeal like a regular app.
-                </span>
-              </span>
-              <ChevronRight className="size-4 text-muted-foreground" />
-            </button>
-          ) : null}
+      <section>
+        <div className="mb-2 flex items-center justify-between px-5">
+          <h2 className="text-sm font-semibold">Your plates</h2>
+          <span className="text-[0.7rem] font-semibold tabular-nums text-muted-foreground">
+            {profile.postCount}
+          </span>
+        </div>
+        <PlateGrid
+          meals={plates}
+          empty={
+            <div className="mx-4 rounded-2xl border border-dashed border-border/80 bg-card/40 p-6 text-center">
+              <div className="mx-auto grid size-12 place-items-center rounded-full bg-accent text-accent-foreground">
+                <Camera className="size-5" />
+              </div>
+              <p className="mt-3 text-sm font-semibold">No plates yet</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                Post one photo today and it will live here.
+              </p>
+              <Button asChild size="sm" className="mt-3">
+                <Link to="/upload">Share a plate</Link>
+              </Button>
+            </div>
+          }
+        />
+      </section>
 
+      <section className="mx-4 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft">
+        {canInstall ? (
           <button
             type="button"
-            onClick={() => {
-              if (!confirming) {
-                setConfirming(true);
-                return;
-              }
-              showToast({ message: 'Signed out', tone: 'info' });
-              signOut();
-            }}
-            className={cn(
-              'flex w-full items-center gap-3 px-4 py-3.5 text-left transition active:bg-destructive/5',
-              confirming && 'bg-destructive/5',
-            )}
+            onClick={() => void onInstall()}
+            className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-left transition active:bg-accent/50"
           >
-            <span className="grid size-9 place-items-center rounded-full bg-destructive/10 text-destructive">
-              <LogOut className="size-4" />
+            <span className="grid size-9 place-items-center rounded-full bg-accent text-accent-foreground">
+              <Download className="size-4" />
             </span>
             <span className="flex-1">
-              <span className="block text-sm font-semibold text-destructive">
-                {confirming ? 'Tap again to sign out' : 'Sign out'}
-              </span>
+              <span className="block text-sm font-semibold">Add to home screen</span>
               <span className="mt-0.5 block text-xs text-muted-foreground">
-                {confirming
-                  ? 'You can sign back in any time.'
-                  : 'You will need your email and password to return.'}
+                Open BeMeal like a regular app.
               </span>
             </span>
           </button>
-        </section>
-      </div>
+        ) : null}
+
+        <button
+          type="button"
+          onClick={() => {
+            if (!confirming) {
+              setConfirming(true);
+              return;
+            }
+            showToast({ message: 'Signed out', tone: 'info' });
+            signOut();
+          }}
+          className={cn(
+            'flex w-full items-center gap-3 px-4 py-3.5 text-left transition active:bg-destructive/5',
+            confirming && 'bg-destructive/5',
+          )}
+        >
+          <span className="grid size-9 place-items-center rounded-full bg-destructive/10 text-destructive">
+            <LogOut className="size-4" />
+          </span>
+          <span className="flex-1">
+            <span className="block text-sm font-semibold text-destructive">
+              {confirming ? 'Tap again to sign out' : 'Sign out'}
+            </span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">
+              {confirming
+                ? 'You can sign back in any time.'
+                : 'You will need your email and password to return.'}
+            </span>
+          </span>
+        </button>
+      </section>
+
+      <p className="flex items-center justify-center gap-1.5 text-center text-[0.62rem] font-medium uppercase tracking-[0.14em] text-muted-foreground/60">
+        <Sparkles className="size-3" />
+        Thanks for sitting at the table
+      </p>
     </div>
   );
 }

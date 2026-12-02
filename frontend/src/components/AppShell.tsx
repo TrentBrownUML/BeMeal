@@ -1,11 +1,11 @@
 import { Link, Outlet } from 'react-router-dom';
 import { BottomNav } from './BottomNav';
 import { BrandWordmark } from './Brand';
-import { useAuth } from '@/features/auth/AuthProvider';
+import { useMe } from '@/features/profile/useProfile';
 import { initialsFromEmail } from '@/lib/utils';
 
 export function AppShell() {
-  const { user } = useAuth();
+  const me = useMe();
 
   return (
     <div className="app-backdrop min-h-dvh">
@@ -23,9 +23,13 @@ export function AppShell() {
             <Link
               to="/me"
               aria-label="Your profile"
-              className="grid size-9 place-items-center rounded-full bg-accent text-sm font-bold text-accent-foreground ring-1 ring-black/5 transition active:scale-95"
+              className="grid size-9 place-items-center overflow-hidden rounded-full bg-accent text-sm font-bold text-accent-foreground ring-1 ring-black/5 transition active:scale-95"
             >
-              {initialsFromEmail(user?.email)}
+              {me.data?.avatarUrl ? (
+                <img src={me.data.avatarUrl} alt="" className="size-full object-cover" />
+              ) : (
+                initialsFromEmail(me.data?.displayName)
+              )}
             </Link>
           </div>
         </header>
