@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { ANALYSIS_STATUSES, MEAL_SLOTS } from './constants';
+import { ANALYSIS_STATUSES, MEAL_AUDIENCES, MEAL_SLOTS } from './constants';
+import { profileSummarySchema } from './profile';
 
 export const mealSlotSchema = z.enum(MEAL_SLOTS);
 export const analysisStatusSchema = z.enum(ANALYSIS_STATUSES);
@@ -39,6 +40,8 @@ export const mealSchema = z.object({
   analyzedAt: isoDateTimeSchema.nullable().optional(),
   // Positive-only signal. Defaulted so meals written before likes existed parse.
   likeCount: z.number().int().nonnegative().default(0),
+  // Who may see the plate. Defaulted to public so pre-privacy meals stay visible.
+  audience: z.enum(MEAL_AUDIENCES).default('public'),
 });
 export type Meal = z.infer<typeof mealSchema>;
 
@@ -46,7 +49,10 @@ export type Meal = z.infer<typeof mealSchema>;
  * A meal as one caller sees it in the feed. `likedByMe` is requester-specific and
  * therefore never stored on the meal itself.
  */
-export const feedMealSchema = mealSchema.extend({
+export const feedMealSchema = mealSchema.omit({ imageKey: true }).extend({
   likedByMe: z.boolean(),
+  // Short-lived, server-signed URL. Clients never build image URLs.
+  imageUrl: z.string(),
+  author: profileSummarySchema,
 });
 export type FeedMeal = z.infer<typeof feedMealSchema>;

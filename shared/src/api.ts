@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import { feedMealSchema, isoDateSchema, mealSlotSchema } from './meal';
+import { MEAL_AUDIENCES } from './constants';
+import { feedMealSchema, isoDateSchema, mealSchema, mealSlotSchema } from './meal';
+import { userProfileSchema } from './profile';
 
 // Every non-2xx response uses this envelope
 export const errorResponseSchema = z.object({
@@ -17,14 +19,13 @@ export const healthResponseSchema = z.object({
   time: z.string(),
 });
 
-export const meResponseSchema = z.object({
-  userId: z.string(),
-  email: z.string().nullable(),
-});
+export const meResponseSchema = userProfileSchema;
+export type MeResponse = z.infer<typeof meResponseSchema>;
 
 export const createMealRequestSchema = z.object({
   slot: mealSlotSchema,
   caption: z.string().max(280).optional(),
+  audience: z.enum(MEAL_AUDIENCES).optional(),
 });
 export type CreateMealRequest = z.infer<typeof createMealRequestSchema>;
 
@@ -47,6 +48,41 @@ export const feedResponseSchema = z.object({
   meals: z.array(feedMealSchema),
 });
 export type FeedResponse = z.infer<typeof feedResponseSchema>;
+
+export const updateMealRequestSchema = z.object({
+  caption: z.string().max(280).optional(),
+  audience: z.enum(MEAL_AUDIENCES).optional(),
+});
+export type UpdateMealRequest = z.infer<typeof updateMealRequestSchema>;
+
+export const mealResponseSchema = z.object({
+  meal: mealSchema,
+});
+
+export const userMealsResponseSchema = z.object({
+  // True when the profile is private and the viewer is not an accepted follower.
+  locked: z.boolean(),
+  meals: z.array(feedMealSchema),
+  nextCursor: z.string().nullable(),
+});
+export type UserMealsResponse = z.infer<typeof userMealsResponseSchema>;
+
+export const avatarUploadRequestSchema = z.object({
+  contentType: z.string().trim().min(1).max(100).optional(),
+});
+export type AvatarUploadRequest = z.infer<typeof avatarUploadRequestSchema>;
+
+export const avatarUploadResponseSchema = z.object({
+  key: z.string(),
+  uploadUrl: z.string(),
+  expiresIn: z.number().int().positive(),
+});
+export type AvatarUploadResponse = z.infer<typeof avatarUploadResponseSchema>;
+
+export const avatarCompleteRequestSchema = z.object({
+  key: z.string().regex(/^avatars\//, 'Expected an avatar key.'),
+});
+export type AvatarCompleteRequest = z.infer<typeof avatarCompleteRequestSchema>;
 
 /**
  * Response to liking or unliking. Both operations are idempotent, so `liked`
