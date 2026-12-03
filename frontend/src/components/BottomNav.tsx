@@ -34,8 +34,8 @@ function TabItem({
           </span>
           <span
             className={cn(
-              'text-[0.62rem] font-semibold uppercase tracking-[0.08em] transition-colors',
-              isActive ? 'text-foreground' : 'text-muted-foreground/80',
+              'text-[0.7rem] font-semibold uppercase tracking-[0.08em] transition-colors',
+              isActive ? 'text-foreground' : 'text-muted-foreground',
             )}
           >
             {label}
@@ -85,8 +85,8 @@ export function BottomNav() {
             </span>
             <span
               className={cn(
-                '-mt-1 text-[0.62rem] font-semibold uppercase tracking-[0.08em] transition-colors',
-                onCapture ? 'text-foreground' : 'text-muted-foreground/80',
+                '-mt-1 text-[0.7rem] font-semibold uppercase tracking-[0.08em] transition-colors',
+                onCapture ? 'text-foreground' : 'text-muted-foreground',
               )}
             >
               Post

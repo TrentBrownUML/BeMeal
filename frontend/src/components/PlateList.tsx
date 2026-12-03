@@ -29,7 +29,7 @@ export function PlateList({ meals }: { meals: FeedMeal[] }) {
                 </div>
               )}
               {meal.audience === 'friends' ? (
-                <span className="absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-black/35 text-white backdrop-blur">
+                <span className="absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-black/60 text-white backdrop-blur">
                   <LockKeyhole className="size-2.5" />
                 </span>
               ) : null}

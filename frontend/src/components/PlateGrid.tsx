@@ -35,7 +35,7 @@ export function PlateGrid({ meals, empty }: { meals: FeedMeal[]; empty: ReactNod
             </span>
           </div>
           {meal.audience === 'friends' ? (
-            <span className="absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-black/35 text-white backdrop-blur">
+            <span className="absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-black/60 text-white backdrop-blur">
               <LockKeyhole className="size-3" />
             </span>
           ) : null}

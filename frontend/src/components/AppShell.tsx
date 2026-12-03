@@ -23,7 +23,7 @@ export function AppShell() {
             <Link
               to="/me"
               aria-label="Your profile"
-              className="grid size-9 place-items-center overflow-hidden rounded-full bg-accent text-sm font-bold text-accent-foreground ring-1 ring-black/5 transition active:scale-95"
+              className="grid size-11 place-items-center overflow-hidden rounded-full bg-accent text-base font-bold text-accent-foreground ring-1 ring-black/5 transition active:scale-95"
             >
               {me.data?.avatarUrl ? (
                 <img src={me.data.avatarUrl} alt="" className="size-full object-cover" />
