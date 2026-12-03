@@ -41,6 +41,7 @@ import { useLikeMeal } from '@/features/feed/useLikeMeal';
 import { useDeleteMeal, useMeal, useUpdateMeal } from '@/features/meal/useMeal';
 import { useMe } from '@/features/profile/useProfile';
 import { useReport } from '@/features/social/useSocial';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { ApiError } from '@/lib/api';
 import { cn, formatShortDate, formatTime, initialsFromName } from '@/lib/utils';
 
@@ -49,10 +50,12 @@ import { cn, formatShortDate, formatTime, initialsFromName } from '@/lib/utils';
  * is a guess the person can open, never a report about the meal.
  */
 function PlateNotes({ analysis, hasCaption }: { analysis: MealAnalysis; hasCaption: boolean }) {
-  // The dish name now lives in the page title or its subtitle. This disclosure
-  // adds tags and the provenance line only.
-  const showTags = analysis.tags.length > 0;
-  if (!showTags && (hasCaption || !analysis.dishName)) return null;
+  const hasTags = analysis.tags.length > 0;
+  // When a caption owns the title, the guess appears only if it is the one
+  // thing the disclosure can add. A captionless plate already names the dish in
+  // its subtitle, so its disclosure adds tags only.
+  const showDishName = hasCaption && !hasTags && Boolean(analysis.dishName);
+  if (!hasTags && !showDishName) return null;
 
   return (
     <details className="group mx-4 mt-5 border-t border-border/60 pt-1 lg:mx-0">
@@ -65,8 +68,16 @@ function PlateNotes({ analysis, hasCaption }: { analysis: MealAnalysis; hasCapti
         />
       </summary>
       <div className="pb-1 pl-6">
-        {showTags ? (
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+        {showDishName ? (
+          <p className="mt-1 text-sm leading-snug">Looks like {analysis.dishName.toLowerCase()}.</p>
+        ) : null}
+        {hasTags ? (
+          <p
+            className={cn(
+              'text-xs leading-relaxed text-muted-foreground',
+              showDishName ? 'mt-1.5' : 'mt-1',
+            )}
+          >
             {analysis.tags.join(' · ')}
           </p>
         ) : null}
@@ -78,15 +89,22 @@ function PlateNotes({ analysis, hasCaption }: { analysis: MealAnalysis; hasCapti
   );
 }
 
-type EditorHandle = { requestClose: () => void };
+type PendingExit = { kind: 'close' } | { kind: 'back' } | { kind: 'link'; href: string } | null;
+
+type EditorHandle = {
+  requestClose: () => void;
+  requestBack: () => void;
+};
 
 function ManagePlate({
   meal,
   onClose,
+  onNavigate,
   ref,
 }: {
   meal: FeedMeal;
   onClose: () => void;
+  onNavigate: (href: string) => void;
   ref?: Ref<EditorHandle>;
 }) {
   const me = useMe();
@@ -99,6 +117,7 @@ function ManagePlate({
   const [audience, setAudience] = useState<MealAudience>(meal.audience);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const [pendingExit, setPendingExit] = useState<PendingExit>(null);
   const [error, setError] = useState<string | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const discardRef = useRef<HTMLDivElement>(null);
@@ -106,15 +125,55 @@ function ManagePlate({
   const isPrivate = me.data?.visibility === 'private';
   const dirty = caption.trim() !== (meal.caption ?? '') || audience !== meal.audience;
 
+  const { dismiss, release, rearm, exitBack } = useUnsavedChangesGuard(dirty, (href) => {
+    setPendingExit(href ? { kind: 'link', href } : { kind: 'back' });
+    setConfirmingDiscard(true);
+  });
+
   const requestClose = useCallback(() => {
     if (dirty) {
+      setPendingExit({ kind: 'close' });
       setConfirmingDiscard(true);
       return;
     }
     onClose();
   }, [dirty, onClose]);
 
-  useImperativeHandle(ref, () => ({ requestClose }), [requestClose]);
+  const requestBack = useCallback(() => {
+    if (dirty) {
+      setPendingExit({ kind: 'back' });
+      setConfirmingDiscard(true);
+      return;
+    }
+    exitBack();
+  }, [dirty, exitBack]);
+
+  useImperativeHandle(ref, () => ({ requestClose, requestBack }), [requestClose, requestBack]);
+
+  function keepEditing() {
+    setConfirmingDiscard(false);
+    setPendingExit(null);
+    rearm();
+    requestAnimationFrame(() => sectionRef.current?.focus({ preventScroll: true }));
+  }
+
+  function discardChanges() {
+    const exit = pendingExit;
+    setConfirmingDiscard(false);
+    setPendingExit(null);
+
+    if (exit?.kind === 'link') {
+      dismiss();
+      onNavigate(exit.href);
+      return;
+    }
+    if (exit?.kind === 'back') {
+      exitBack();
+      return;
+    }
+    release();
+    onClose();
+  }
 
   useEffect(() => {
     if (isPrivate) setAudience('friends');
@@ -148,6 +207,7 @@ function ManagePlate({
         onSuccess: () => {
           setCaption(caption.trim());
           showToast({ message: 'Plate updated', tone: 'success' });
+          release();
           onClose();
         },
         onError: (cause) =>
@@ -165,6 +225,7 @@ function ManagePlate({
     remove.mutate(undefined, {
       onSuccess: () => {
         showToast({ message: 'Plate deleted', tone: 'info' });
+        dismiss();
         navigate('/me', { replace: true });
       },
       onError: (cause) =>
@@ -177,7 +238,7 @@ function ManagePlate({
       ref={sectionRef}
       tabIndex={-1}
       aria-labelledby="plate-editor-title"
-      className="mx-4 mt-4 rounded-2xl border border-border/70 bg-card p-4 shadow-soft focus:outline-none lg:mx-0"
+      className="mx-4 mt-4 rounded-2xl border border-border/70 bg-card p-4 shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:mx-0"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
@@ -203,11 +264,11 @@ function ManagePlate({
 
       <div className="mt-4">
         <div className="flex items-center justify-between">
-          <Label htmlFor="plate-caption">Caption</Label>
+          <Label htmlFor="plate-caption-input">Caption</Label>
           <span className="text-xs tabular-nums text-muted-foreground">{caption.length}/280</span>
         </div>
         <Textarea
-          id="plate-caption"
+          id="plate-caption-input"
           rows={2}
           maxLength={280}
           placeholder="What’s on the plate?"
@@ -269,7 +330,7 @@ function ManagePlate({
         <div
           ref={discardRef}
           tabIndex={-1}
-          className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 focus:outline-none"
+          className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
           role="alert"
         >
           <p className="text-sm font-semibold">Discard your changes?</p>
@@ -277,15 +338,10 @@ function ManagePlate({
             Your caption and audience edit will be lost.
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-11"
-              onClick={() => setConfirmingDiscard(false)}
-            >
+            <Button size="sm" variant="outline" className="h-11" onClick={keepEditing}>
               Keep editing
             </Button>
-            <Button size="sm" variant="destructive" className="h-11" onClick={onClose}>
+            <Button size="sm" variant="destructive" className="h-11" onClick={discardChanges}>
               Discard
             </Button>
           </div>
@@ -406,6 +462,21 @@ export function PlateDetailPage() {
   const editorApi = useRef<EditorHandle>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const reportRef = useRef<HTMLDivElement>(null);
+  const editTriggerRef = useRef<HTMLButtonElement>(null);
+  const reportTriggerRef = useRef<HTMLButtonElement>(null);
+  const captionToggleRef = useRef<HTMLButtonElement>(null);
+
+  const closeEditor = useCallback(() => {
+    setEditing(false);
+    requestAnimationFrame(() => editTriggerRef.current?.focus({ preventScroll: true }));
+  }, []);
+
+  const closeReport = useCallback(() => {
+    setReporting(false);
+    requestAnimationFrame(() => reportTriggerRef.current?.focus({ preventScroll: true }));
+  }, []);
+
+  const navigateTo = useCallback((href: string) => navigate(href), [navigate]);
 
   useEffect(() => {
     setImageFailed(false);
@@ -414,6 +485,16 @@ export function PlateDetailPage() {
     setReporting(false);
     setCaptionExpanded(false);
   }, [mealId]);
+
+  useEffect(() => {
+    if (!captionExpanded) return;
+    // Keep the control the person just used above the fixed tab bar, not behind
+    // it, after the caption grows.
+    const timer = window.setTimeout(() => {
+      captionToggleRef.current?.scrollIntoView({ block: 'center' });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [captionExpanded]);
 
   useEffect(() => {
     // Centering keeps the editor's action row above the fixed tab bar; nearest
@@ -438,11 +519,11 @@ export function PlateDetailPage() {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (editing) editorApi.current?.requestClose();
-      else setReporting(false);
+      else closeReport();
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [editing, reporting]);
+  }, [editing, reporting, closeReport]);
 
   if (mealQuery.isPending) {
     return (
@@ -510,10 +591,6 @@ export function PlateDetailPage() {
   const author = meal.author;
   const slotLabel = MEAL_SLOT_LABELS[meal.slot];
   const longCaption = (meal.caption?.length ?? 0) > 140;
-  const captionType =
-    longCaption && captionExpanded
-      ? 'text-[1.125rem] leading-relaxed tracking-normal lg:text-[1.2rem]'
-      : 'text-[1.45rem] leading-[1.28] tracking-[-0.01em] lg:text-[1.6rem]';
 
   async function sharePlate() {
     const url = `${window.location.origin}/plate/${meal.mealId}`;
@@ -536,10 +613,18 @@ export function PlateDetailPage() {
     }
   }
 
+  function goBack() {
+    if (editing) {
+      editorApi.current?.requestBack();
+      return;
+    }
+    navigate(-1);
+  }
+
   return (
     <div className="animate-fade-in pb-8">
       <div className="flex items-center justify-between gap-2 px-4 pt-3 lg:px-8">
-        <Button variant="ghost" size="sm" className="-ml-2 h-11" onClick={() => navigate(-1)}>
+        <Button variant="ghost" size="sm" className="-ml-2 h-11" onClick={goBack}>
           <ArrowLeft className="size-4" />
           Back
         </Button>
@@ -554,19 +639,20 @@ export function PlateDetailPage() {
           </Button>
           {mine ? (
             <Button
+              ref={editTriggerRef}
               variant="outline"
               size="sm"
               className="h-11"
               aria-expanded={editing}
               onClick={() => (editing ? editorApi.current?.requestClose() : setEditing(true))}
             >
-              <Pencil className="size-4" />
+              {editing ? <X className="size-4" /> : <Pencil className="size-4" />}
               {editing ? 'Close' : 'Edit plate'}
             </Button>
           ) : (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="More options">
+                <Button ref={reportTriggerRef} variant="ghost" size="icon" aria-label="More options">
                   <MoreHorizontal className="size-5" />
                 </Button>
               </DropdownMenuTrigger>
@@ -589,7 +675,9 @@ export function PlateDetailPage() {
           <div
             className={cn(
               'relative aspect-[4/5] w-full md:aspect-[4/3] lg:aspect-[6/7] lg:max-h-none',
-              longCaption ? 'max-h-[min(20rem,36dvh)]' : 'max-h-[min(24rem,44dvh)]',
+              longCaption
+                ? 'max-h-[min(20rem,36dvh)] [@media(max-height:720px)]:max-h-[min(20rem,34dvh)]'
+                : 'max-h-[min(24rem,44dvh)] [@media(max-height:720px)]:max-h-[min(24rem,34dvh)]',
             )}
           >
             {imageFailed || !meal.imageUrl ? (
@@ -700,10 +788,9 @@ export function PlateDetailPage() {
               {meal.caption ? (
                 <>
                   <h1
-                    id="plate-caption"
+                    id="plate-caption-heading"
                     className={cn(
-                      'mt-4 font-display text-pretty font-medium',
-                      captionType,
+                      'mt-4 font-display text-pretty font-medium text-[1.45rem] leading-[1.28] tracking-[-0.01em] [overflow-wrap:anywhere] lg:text-[1.6rem]',
                       longCaption && !captionExpanded && 'line-clamp-3',
                     )}
                   >
@@ -711,11 +798,12 @@ export function PlateDetailPage() {
                   </h1>
                   {longCaption ? (
                     <button
+                      ref={captionToggleRef}
                       type="button"
                       aria-expanded={captionExpanded}
-                      aria-controls="plate-caption"
+                      aria-controls="plate-caption-heading"
                       onClick={() => setCaptionExpanded((value) => !value)}
-                      className="mt-1 inline-flex min-h-11 items-center text-xs font-semibold text-muted-foreground transition hover:text-foreground"
+                      className="mt-1 inline-flex min-h-11 min-w-11 items-center px-1 text-xs font-semibold text-muted-foreground transition hover:text-foreground"
                     >
                       {captionExpanded ? 'Show less' : 'More'}
                     </button>
@@ -723,7 +811,7 @@ export function PlateDetailPage() {
                 </>
               ) : (
                 <>
-                  <h1 className={cn('mt-4 font-display text-pretty font-medium', captionType)}>
+                  <h1 className="mt-4 font-display text-pretty font-medium text-[1.45rem] leading-[1.28] tracking-[-0.01em] [overflow-wrap:anywhere] lg:text-[1.6rem]">
                     {mine
                       ? `Your ${slotLabel.toLowerCase()}`
                       : `${author.displayName}’s ${slotLabel.toLowerCase()}`}
@@ -744,13 +832,18 @@ export function PlateDetailPage() {
 
             {editing ? (
               <div ref={editorRef}>
-                <ManagePlate ref={editorApi} meal={meal} onClose={() => setEditing(false)} />
+                <ManagePlate
+                  ref={editorApi}
+                  meal={meal}
+                  onClose={closeEditor}
+                  onNavigate={navigateTo}
+                />
               </div>
             ) : null}
 
             {reporting ? (
               <div ref={reportRef}>
-                <ReportPlate mealId={meal.mealId} onClose={() => setReporting(false)} />
+                <ReportPlate mealId={meal.mealId} onClose={closeReport} />
               </div>
             ) : null}
           </div>
