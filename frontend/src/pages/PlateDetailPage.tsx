@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -48,12 +48,15 @@ import { cn, formatShortDate, formatTime, initialsFromName } from '@/lib/utils';
  * One quiet, optional read of the photo. The caption is the plate's title; this
  * is a guess the person can open, never a report about the meal.
  */
-function PlateNotes({ analysis }: { analysis: MealAnalysis }) {
-  if (!analysis.dishName && analysis.tags.length === 0) return null;
+function PlateNotes({ analysis, hasCaption }: { analysis: MealAnalysis; hasCaption: boolean }) {
+  // The dish name now lives in the page title or its subtitle. This disclosure
+  // adds tags and the provenance line only.
+  const showTags = analysis.tags.length > 0;
+  if (!showTags && (hasCaption || !analysis.dishName)) return null;
 
   return (
-    <details className="group mx-4 mt-4 border-t border-border/60 pt-1">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-xs font-semibold text-muted-foreground [&::-webkit-details-marker]:hidden">
+    <details className="group mx-4 mt-5 border-t border-border/60 pt-1 lg:mx-0">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg text-xs font-semibold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [&::-webkit-details-marker]:hidden">
         <Sparkles className="size-3.5 text-primary" aria-hidden />
         What the kitchen saw
         <ChevronDown
@@ -62,15 +65,12 @@ function PlateNotes({ analysis }: { analysis: MealAnalysis }) {
         />
       </summary>
       <div className="pb-1 pl-6">
-        {analysis.dishName ? (
-          <p className="text-sm font-semibold leading-snug">{analysis.dishName}</p>
-        ) : null}
-        {analysis.tags.length > 0 ? (
+        {showTags ? (
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             {analysis.tags.join(' · ')}
           </p>
         ) : null}
-        <p className="mt-2 text-[0.72rem] leading-relaxed text-muted-foreground">
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
           A guess from the photo, not a review of the meal.
         </p>
       </div>
@@ -78,7 +78,17 @@ function PlateNotes({ analysis }: { analysis: MealAnalysis }) {
   );
 }
 
-function ManagePlate({ meal, onClose }: { meal: FeedMeal; onClose: () => void }) {
+type EditorHandle = { requestClose: () => void };
+
+function ManagePlate({
+  meal,
+  onClose,
+  ref,
+}: {
+  meal: FeedMeal;
+  onClose: () => void;
+  ref?: Ref<EditorHandle>;
+}) {
   const me = useMe();
   const update = useUpdateMeal(meal.mealId);
   const remove = useDeleteMeal(meal.mealId);
@@ -88,14 +98,41 @@ function ManagePlate({ meal, onClose }: { meal: FeedMeal; onClose: () => void })
   const [caption, setCaption] = useState(meal.caption ?? '');
   const [audience, setAudience] = useState<MealAudience>(meal.audience);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const discardRef = useRef<HTMLDivElement>(null);
 
   const isPrivate = me.data?.visibility === 'private';
   const dirty = caption.trim() !== (meal.caption ?? '') || audience !== meal.audience;
 
+  const requestClose = useCallback(() => {
+    if (dirty) {
+      setConfirmingDiscard(true);
+      return;
+    }
+    onClose();
+  }, [dirty, onClose]);
+
+  useImperativeHandle(ref, () => ({ requestClose }), [requestClose]);
+
   useEffect(() => {
     if (isPrivate) setAudience('friends');
   }, [isPrivate]);
+
+  useEffect(() => {
+    // Move focus into the panel for keyboard and screen-reader users without
+    // summoning the on-screen keyboard the moment Edit is tapped.
+    sectionRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    if (!confirmingDiscard) return;
+    // The confirm can be triggered from the header's Done, which is scrolled
+    // away from the panel; bring the question to the person.
+    discardRef.current?.scrollIntoView({ block: 'center' });
+    discardRef.current?.focus({ preventScroll: true });
+  }, [confirmingDiscard]);
 
   useEffect(() => {
     if (!confirmingDelete) return;
@@ -111,6 +148,7 @@ function ManagePlate({ meal, onClose }: { meal: FeedMeal; onClose: () => void })
         onSuccess: () => {
           setCaption(caption.trim());
           showToast({ message: 'Plate updated', tone: 'success' });
+          onClose();
         },
         onError: (cause) =>
           setError(cause instanceof Error ? cause.message : 'Could not update this plate.'),
@@ -135,10 +173,17 @@ function ManagePlate({ meal, onClose }: { meal: FeedMeal; onClose: () => void })
   }
 
   return (
-    <section className="mx-4 mt-4 rounded-2xl border border-border/70 bg-card p-4 shadow-soft">
+    <section
+      ref={sectionRef}
+      tabIndex={-1}
+      aria-labelledby="plate-editor-title"
+      className="mx-4 mt-4 rounded-2xl border border-border/70 bg-card p-4 shadow-soft focus:outline-none lg:mx-0"
+    >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold">Edit plate</h2>
+          <h2 id="plate-editor-title" className="text-sm font-semibold">
+            Edit plate
+          </h2>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             Change the caption or who can see it. Deleting frees this meal slot so you can post
             again.
@@ -150,7 +195,7 @@ function ManagePlate({ meal, onClose }: { meal: FeedMeal; onClose: () => void })
           className="-mr-2 -mt-2 shrink-0"
           aria-label="Close editor"
           disabled={update.isPending || remove.isPending}
-          onClick={onClose}
+          onClick={requestClose}
         >
           <X className="size-4" />
         </Button>
@@ -159,9 +204,7 @@ function ManagePlate({ meal, onClose }: { meal: FeedMeal; onClose: () => void })
       <div className="mt-4">
         <div className="flex items-center justify-between">
           <Label htmlFor="plate-caption">Caption</Label>
-          <span className="text-[0.68rem] tabular-nums text-muted-foreground">
-            {caption.length}/280
-          </span>
+          <span className="text-xs tabular-nums text-muted-foreground">{caption.length}/280</span>
         </div>
         <Textarea
           id="plate-caption"
@@ -222,6 +265,33 @@ function ManagePlate({ meal, onClose }: { meal: FeedMeal; onClose: () => void })
         </p>
       ) : null}
 
+      {confirmingDiscard ? (
+        <div
+          ref={discardRef}
+          tabIndex={-1}
+          className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 focus:outline-none"
+          role="alert"
+        >
+          <p className="text-sm font-semibold">Discard your changes?</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            Your caption and audience edit will be lost.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-11"
+              onClick={() => setConfirmingDiscard(false)}
+            >
+              Keep editing
+            </Button>
+            <Button size="sm" variant="destructive" className="h-11" onClick={onClose}>
+              Discard
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="mt-4 flex flex-wrap gap-2">
         <Button
           size="sm"
@@ -257,10 +327,15 @@ function ReportPlate({ mealId, onClose }: { mealId: string; onClose: () => void 
   const [reason, setReason] = useState('');
 
   return (
-    <section className="mx-4 mt-4 rounded-2xl border border-border/70 bg-card p-4 shadow-soft">
+    <section
+      aria-labelledby="plate-report-title"
+      className="mx-4 mt-4 rounded-2xl border border-border/70 bg-card p-4 shadow-soft lg:mx-0"
+    >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold">Report this plate</h2>
+          <h2 id="plate-report-title" className="text-sm font-semibold">
+            Report this plate
+          </h2>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             Tell us what is wrong. Reports go to review; the author is not told.
           </p>
@@ -275,15 +350,18 @@ function ReportPlate({ mealId, onClose }: { mealId: string; onClose: () => void 
           <X className="size-4" />
         </Button>
       </div>
-      <Textarea
-        className="mt-3"
-        rows={3}
-        maxLength={500}
-        placeholder="What happened?"
-        value={reason}
-        autoFocus
-        onChange={(event) => setReason(event.target.value)}
-      />
+      <div className="mt-3">
+        <Label htmlFor="report-reason">What happened?</Label>
+        <Textarea
+          id="report-reason"
+          className="mt-2"
+          rows={3}
+          maxLength={500}
+          placeholder="Add any details that help."
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+        />
+      </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           size="sm"
@@ -321,35 +399,58 @@ export function PlateDetailPage() {
   const like = useLikeMeal();
   const { showToast } = useToast();
   const [imageFailed, setImageFailed] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [captionExpanded, setCaptionExpanded] = useState(false);
+  const editorApi = useRef<EditorHandle>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const reportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setImageFailed(false);
+    setImageLoaded(false);
     setEditing(false);
     setReporting(false);
+    setCaptionExpanded(false);
   }, [mealId]);
 
   useEffect(() => {
-    if (editing) editorRef.current?.scrollIntoView({ block: 'nearest' });
+    // Centering keeps the editor's action row above the fixed tab bar; nearest
+    // scrolled only far enough to hide Save and Delete behind it.
+    if (editing) editorRef.current?.scrollIntoView({ block: 'center' });
   }, [editing]);
 
   useEffect(() => {
     if (!reporting) return;
     // The Radix menu restores focus to its trigger as it closes; wait for that
-    // before moving the report form into view.
-    const timer = window.setTimeout(
-      () => reportRef.current?.scrollIntoView({ block: 'nearest' }),
-      60,
-    );
+    // before moving the report form into view and focusing its field.
+    const timer = window.setTimeout(() => {
+      const section = reportRef.current;
+      section?.scrollIntoView({ block: 'center' });
+      section?.querySelector('textarea')?.focus({ preventScroll: true });
+    }, 60);
     return () => window.clearTimeout(timer);
   }, [reporting]);
 
+  useEffect(() => {
+    if (!editing && !reporting) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (editing) editorApi.current?.requestClose();
+      else setReporting(false);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editing, reporting]);
+
   if (mealQuery.isPending) {
     return (
-      <div className="px-4 pt-6" aria-busy="true" aria-label="Loading plate">
+      <div
+        className="px-4 pt-6 lg:mx-auto lg:max-w-[31rem]"
+        aria-busy="true"
+        aria-label="Loading plate"
+      >
         <div className="skeleton h-9 w-24 rounded-xl" />
         <div className="skeleton mt-4 aspect-[4/5] w-full rounded-[1.85rem]" />
         <div className="skeleton mt-4 h-5 w-40 rounded-full" />
@@ -368,7 +469,7 @@ export function PlateDetailPage() {
         : 'Try again in a moment.';
 
     return (
-      <div className="px-4 pt-6">
+      <div className="px-4 pt-6 lg:mx-auto lg:max-w-[31rem]">
         <Button variant="ghost" size="sm" className="-ml-2 mb-4 h-11" onClick={() => navigate(-1)}>
           <ArrowLeft className="size-4" />
           Back
@@ -408,6 +509,11 @@ export function PlateDetailPage() {
   const mine = meal.userId === user?.userId;
   const author = meal.author;
   const slotLabel = MEAL_SLOT_LABELS[meal.slot];
+  const longCaption = (meal.caption?.length ?? 0) > 140;
+  const captionType =
+    longCaption && captionExpanded
+      ? 'text-[1.125rem] leading-relaxed tracking-normal lg:text-[1.2rem]'
+      : 'text-[1.45rem] leading-[1.28] tracking-[-0.01em] lg:text-[1.6rem]';
 
   async function sharePlate() {
     const url = `${window.location.origin}/plate/${meal.mealId}`;
@@ -432,7 +538,7 @@ export function PlateDetailPage() {
 
   return (
     <div className="animate-fade-in pb-8">
-      <div className="flex items-center justify-between gap-2 px-4 pt-3">
+      <div className="flex items-center justify-between gap-2 px-4 pt-3 lg:px-8">
         <Button variant="ghost" size="sm" className="-ml-2 h-11" onClick={() => navigate(-1)}>
           <ArrowLeft className="size-4" />
           Back
@@ -452,10 +558,10 @@ export function PlateDetailPage() {
               size="sm"
               className="h-11"
               aria-expanded={editing}
-              onClick={() => setEditing((value) => !value)}
+              onClick={() => (editing ? editorApi.current?.requestClose() : setEditing(true))}
             >
               <Pencil className="size-4" />
-              {editing ? 'Done' : 'Edit plate'}
+              {editing ? 'Close' : 'Edit plate'}
             </Button>
           ) : (
             <DropdownMenu>
@@ -478,130 +584,186 @@ export function PlateDetailPage() {
         </div>
       </div>
 
-      <article className="mx-4 mt-2 overflow-hidden rounded-[1.85rem] bg-neutral-900 shadow-lift ring-1 ring-black/5">
-        <div className="relative aspect-[4/5] w-full md:aspect-[4/3]">
-          {imageFailed || !meal.imageUrl ? (
-            <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-accent via-secondary to-muted">
-              <div className="grid size-16 place-items-center rounded-full bg-card/70 text-primary shadow-soft">
-                <Utensils className="size-7" />
+      <div className="lg:grid lg:grid-cols-[minmax(0,1.18fr)_minmax(0,0.82fr)] lg:items-stretch lg:gap-10 lg:px-8">
+        <article className="mx-4 mt-2 overflow-hidden rounded-[1.85rem] bg-neutral-900 shadow-lift ring-1 ring-black/5 lg:mx-0 lg:mt-0">
+          <div
+            className={cn(
+              'relative aspect-[4/5] w-full md:aspect-[4/3] lg:aspect-[6/7] lg:max-h-none',
+              longCaption ? 'max-h-[min(20rem,36dvh)]' : 'max-h-[min(24rem,44dvh)]',
+            )}
+          >
+            {imageFailed || !meal.imageUrl ? (
+              <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-accent via-secondary to-muted">
+                <div className="grid size-16 place-items-center rounded-full bg-card/70 text-primary shadow-soft">
+                  <Utensils className="size-7" />
+                </div>
               </div>
-            </div>
-          ) : (
-            <img
-              src={meal.imageUrl}
-              alt={
-                mine
-                  ? `Your ${slotLabel.toLowerCase()} plate`
-                  : `${author.displayName}’s ${slotLabel.toLowerCase()} plate`
-              }
-              className="absolute inset-0 size-full object-cover"
-              decoding="async"
-              onError={() => setImageFailed(true)}
-            />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25" />
+            ) : (
+              <>
+                <div
+                  aria-hidden
+                  className={cn(
+                    'absolute inset-0 bg-gradient-to-br from-accent/60 via-secondary/40 to-muted/60 transition-opacity duration-500',
+                    imageLoaded ? 'opacity-0' : 'animate-soft-pulse',
+                  )}
+                />
+                <img
+                  src={meal.imageUrl}
+                  alt={
+                    mine
+                      ? `Your ${slotLabel.toLowerCase()} plate`
+                      : `${author.displayName}’s ${slotLabel.toLowerCase()} plate`
+                  }
+                  className={cn(
+                    'absolute inset-0 size-full object-cover transition-opacity duration-500',
+                    imageLoaded ? 'opacity-100' : 'opacity-0',
+                  )}
+                  decoding="async"
+                  fetchPriority="high"
+                  ref={(node) => {
+                    if (node?.complete) setImageLoaded(true);
+                  }}
+                  onLoad={() => setImageLoaded(true)}
+                  onError={() => setImageFailed(true)}
+                />
+              </>
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25" />
 
-          <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="frosted">
-                <SlotIcon slot={meal.slot} className="size-3.5 text-white" />
-                {slotLabel}
-              </Badge>
-              <Badge variant="frosted">
+            <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant="frosted">
+                  <SlotIcon slot={meal.slot} className="size-3.5 text-white" />
+                  {slotLabel}
+                </Badge>
                 {meal.audience === 'friends' ? (
-                  <LockKeyhole className="size-3 text-white" />
-                ) : (
-                  <Globe2 className="size-3 text-white" />
-                )}
-                {MEAL_AUDIENCE_LABELS[meal.audience]}
-              </Badge>
+                  <Badge variant="frosted">
+                    <LockKeyhole className="size-3 text-white" />
+                    {MEAL_AUDIENCE_LABELS.friends}
+                  </Badge>
+                ) : null}
+              </div>
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-black/60 px-2.5 py-1 text-[0.7rem] font-medium text-white/95 backdrop-blur-md">
+                {formatTime(meal.createdAt)}
+              </span>
             </div>
-            <span className="shrink-0 whitespace-nowrap rounded-full bg-black/60 px-2.5 py-1 text-[0.7rem] font-medium text-white/95 backdrop-blur-md">
-              {formatTime(meal.createdAt)}
-            </span>
+          </div>
+        </article>
+
+        <div className="lg:flex lg:min-w-0 lg:flex-col">
+          <div className="lg:flex lg:flex-1 lg:flex-col lg:justify-center">
+            <div className="mt-4 px-4 lg:mt-0 lg:px-0">
+              <div className="flex items-center justify-between gap-3">
+                <Link
+                  to={`/u/${author.handle}`}
+                  className="flex min-h-11 min-w-0 items-center gap-2 rounded-full py-1 transition active:scale-95"
+                  aria-label={`Open ${author.displayName}’s profile`}
+                >
+                  {author.avatarUrl ? (
+                    <img
+                      src={author.avatarUrl}
+                      alt=""
+                      className="size-9 shrink-0 rounded-full object-cover ring-1 ring-black/5"
+                    />
+                  ) : (
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-accent-foreground ring-1 ring-black/5">
+                      {initialsFromName(author.displayName)}
+                    </span>
+                  )}
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold">
+                      {mine ? 'You' : author.displayName}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      @{author.handle}
+                    </span>
+                  </span>
+                </Link>
+
+                <button
+                  type="button"
+                  aria-pressed={meal.likedByMe}
+                  aria-label={
+                    meal.likedByMe
+                      ? `Remove like, ${meal.likeCount} likes`
+                      : `Like this plate, ${meal.likeCount} likes`
+                  }
+                  disabled={like.isPending}
+                  onClick={() => like.mutate({ mealId: meal.mealId, liked: !meal.likedByMe })}
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3.5 py-2 text-xs font-semibold shadow-sm transition active:scale-95 disabled:opacity-60"
+                >
+                  <Heart className={cn('size-4', meal.likedByMe && 'fill-current text-rose-500')} />
+                  <span className="tabular-nums">{meal.likeCount}</span>
+                </button>
+              </div>
+
+              {meal.caption ? (
+                <>
+                  <h1
+                    id="plate-caption"
+                    className={cn(
+                      'mt-4 font-display text-pretty font-medium',
+                      captionType,
+                      longCaption && !captionExpanded && 'line-clamp-3',
+                    )}
+                  >
+                    {meal.caption}
+                  </h1>
+                  {longCaption ? (
+                    <button
+                      type="button"
+                      aria-expanded={captionExpanded}
+                      aria-controls="plate-caption"
+                      onClick={() => setCaptionExpanded((value) => !value)}
+                      className="mt-1 inline-flex min-h-11 items-center text-xs font-semibold text-muted-foreground transition hover:text-foreground"
+                    >
+                      {captionExpanded ? 'Show less' : 'More'}
+                    </button>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <h1 className={cn('mt-4 font-display text-pretty font-medium', captionType)}>
+                    {mine
+                      ? `Your ${slotLabel.toLowerCase()}`
+                      : `${author.displayName}’s ${slotLabel.toLowerCase()}`}
+                  </h1>
+                  {meal.analysis?.dishName ? (
+                    <p className="mt-2 text-base leading-relaxed text-muted-foreground">
+                      Looks like {meal.analysis.dishName.toLowerCase()}.
+                    </p>
+                  ) : null}
+                </>
+              )}
+              <p className="mt-2 text-xs text-muted-foreground">{formatShortDate(meal.mealDate)}</p>
+            </div>
+
+            {meal.analysis ? (
+              <PlateNotes analysis={meal.analysis} hasCaption={Boolean(meal.caption)} />
+            ) : null}
+
+            {editing ? (
+              <div ref={editorRef}>
+                <ManagePlate ref={editorApi} meal={meal} onClose={() => setEditing(false)} />
+              </div>
+            ) : null}
+
+            {reporting ? (
+              <div ref={reportRef}>
+                <ReportPlate mealId={meal.mealId} onClose={() => setReporting(false)} />
+              </div>
+            ) : null}
+          </div>
+
+          <div className="mt-12 px-4 lg:mt-0 lg:px-0 lg:pt-8">
+            <Button asChild variant="ghost" className="w-full justify-center text-muted-foreground">
+              <Link to="/">
+                <House className="size-4" />
+                Back to today’s table
+              </Link>
+            </Button>
           </div>
         </div>
-      </article>
-
-      <div className="mt-4 px-4">
-        <div className="flex items-center justify-between gap-3">
-          <Link
-            to={`/u/${author.handle}`}
-            className="flex min-h-11 min-w-0 items-center gap-2 rounded-full py-1 transition active:scale-95"
-            aria-label={`Open ${author.displayName}'s profile`}
-          >
-            {author.avatarUrl ? (
-              <img
-                src={author.avatarUrl}
-                alt=""
-                className="size-9 shrink-0 rounded-full object-cover ring-1 ring-black/5"
-              />
-            ) : (
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-accent-foreground ring-1 ring-black/5">
-                {initialsFromName(author.displayName)}
-              </span>
-            )}
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold">
-                {mine ? 'You' : author.displayName}
-              </span>
-              <span className="block truncate text-xs text-muted-foreground">@{author.handle}</span>
-            </span>
-          </Link>
-
-          <button
-            type="button"
-            aria-pressed={meal.likedByMe}
-            aria-label={
-              meal.likedByMe
-                ? `Remove like, ${meal.likeCount} likes`
-                : `Like this plate, ${meal.likeCount} likes`
-            }
-            disabled={like.isPending}
-            onClick={() => like.mutate({ mealId: meal.mealId, liked: !meal.likedByMe })}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3.5 py-2 text-xs font-semibold shadow-sm transition active:scale-95 disabled:opacity-60"
-          >
-            <Heart className={cn('size-4', meal.likedByMe && 'fill-current text-rose-500')} />
-            <span className="tabular-nums">{meal.likeCount}</span>
-          </button>
-        </div>
-
-        {meal.caption ? (
-          <h1 className="mt-4 text-balance text-[1.1rem] font-medium leading-snug">
-            {meal.caption}
-          </h1>
-        ) : (
-          <>
-            <h1 className="sr-only">{mine ? 'Your plate' : `Plate by ${author.displayName}`}</h1>
-            <p className="mt-4 text-[1.05rem] font-medium italic leading-snug text-muted-foreground">
-              {mine ? 'No caption yet.' : 'No caption.'}
-            </p>
-          </>
-        )}
-        <p className="mt-1 text-xs text-muted-foreground">{formatShortDate(meal.mealDate)}</p>
-      </div>
-
-      {meal.analysis ? <PlateNotes analysis={meal.analysis} /> : null}
-
-      {editing ? (
-        <div ref={editorRef}>
-          <ManagePlate meal={meal} onClose={() => setEditing(false)} />
-        </div>
-      ) : null}
-
-      {reporting ? (
-        <div ref={reportRef}>
-          <ReportPlate mealId={meal.mealId} onClose={() => setReporting(false)} />
-        </div>
-      ) : null}
-
-      <div className="mt-6 px-4">
-        <Button asChild variant="ghost" className="w-full justify-center text-muted-foreground">
-          <Link to="/">
-            <House className="size-4" />
-            Back to today’s table
-          </Link>
-        </Button>
       </div>
     </div>
   );

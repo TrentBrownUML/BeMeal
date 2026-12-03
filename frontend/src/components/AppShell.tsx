@@ -1,17 +1,26 @@
-import { Link, Outlet } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import { BottomNav } from './BottomNav';
 import { BrandWordmark } from './Brand';
 import { useMe } from '@/features/profile/useProfile';
-import { initialsFromName } from '@/lib/utils';
+import { cn, initialsFromName } from '@/lib/utils';
 
 export function AppShell() {
   const me = useMe();
+  const { pathname } = useLocation();
+  // A plate detail earns the room for photo + context side by side; every other
+  // surface keeps the phone-width rail.
+  const wide = pathname.startsWith('/plate/');
 
   return (
     <div className="app-backdrop min-h-dvh">
-      <div className="relative mx-auto flex min-h-dvh w-full max-w-[31rem] flex-col bg-background shadow-lift md:border-x md:border-black/5">
-        <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 pt-safe backdrop-blur-xl">
-          <div className="flex h-14 items-center justify-between px-4">
+      <div
+        className={cn(
+          'relative mx-auto flex min-h-dvh w-full flex-col bg-background shadow-lift md:border-x md:border-black/5',
+          wide ? 'max-w-[31rem] lg:max-w-[66rem]' : 'max-w-[31rem]',
+        )}
+      >
+        <header className="sticky top-0 z-30 border-b border-border/60 bg-background pt-safe">
+          <div className="flex h-14 items-center justify-between px-4 lg:px-8">
             <Link
               to="/"
               aria-label="BeMeal feed"

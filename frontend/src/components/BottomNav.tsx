@@ -61,7 +61,7 @@ export function BottomNav() {
       aria-label="Primary"
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[31rem]"
     >
-      <div className="pointer-events-auto border-t border-border/70 bg-background/88 pb-safe shadow-[0_-8px_30px_-24px_rgba(60,35,20,0.6)] backdrop-blur-xl">
+      <div className="pointer-events-auto border-t border-border/70 bg-background pb-safe shadow-[0_-8px_30px_-24px_rgba(60,35,20,0.6)]">
         <div className="grid h-[4.6rem] grid-cols-3">
           <TabItem to="/" end label="Feed" icon={House} />
 
