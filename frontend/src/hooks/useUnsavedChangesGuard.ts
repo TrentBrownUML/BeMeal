@@ -59,7 +59,8 @@ export function useUnsavedChangesGuard(dirty: boolean, onBlock: BlockHandler) {
 
       const url = new URL(anchor.href, window.location.href);
       if (url.origin !== window.location.origin) return;
-      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search)
+        return;
 
       event.preventDefault();
       event.stopPropagation();

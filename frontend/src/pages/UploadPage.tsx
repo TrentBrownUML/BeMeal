@@ -304,171 +304,171 @@ export function UploadPage() {
         </>
       ) : (
         <div className="px-4 pt-3">
-            <div className="relative overflow-hidden rounded-4xl bg-neutral-900 shadow-lift">
-              <img
-                src={previewUrl ?? undefined}
-                alt="Selected meal"
-                className="h-[34dvh] min-h-52 max-h-104 w-full object-cover"
-              />
-              <div className="absolute inset-0 bg-linear-to-b from-black/35 via-transparent to-transparent" />
-              <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3">
-                <button
-                  type="button"
-                  aria-label="Choose a different photo"
-                  disabled={busy}
-                  onClick={resetComposer}
-                  className="grid size-10 place-items-center rounded-full bg-black/35 text-white backdrop-blur-md transition active:scale-95 disabled:opacity-50"
-                >
-                  <ChevronLeft className="size-5" />
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => cameraInput.current?.click()}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-full bg-black/35 px-3.5 text-xs font-semibold text-white backdrop-blur-md transition active:scale-95 disabled:opacity-50"
-                >
-                  <RotateCcw className="size-3.5" />
-                  Retake
-                </button>
-              </div>
+          <div className="relative overflow-hidden rounded-4xl bg-neutral-900 shadow-lift">
+            <img
+              src={previewUrl ?? undefined}
+              alt="Selected meal"
+              className="h-[34dvh] min-h-52 max-h-104 w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-linear-to-b from-black/35 via-transparent to-transparent" />
+            <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3">
+              <button
+                type="button"
+                aria-label="Choose a different photo"
+                disabled={busy}
+                onClick={resetComposer}
+                className="grid size-10 place-items-center rounded-full bg-black/35 text-white backdrop-blur-md transition active:scale-95 disabled:opacity-50"
+              >
+                <ChevronLeft className="size-5" />
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => cameraInput.current?.click()}
+                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-black/35 px-3.5 text-xs font-semibold text-white backdrop-blur-md transition active:scale-95 disabled:opacity-50"
+              >
+                <RotateCcw className="size-3.5" />
+                Retake
+              </button>
+            </div>
+          </div>
+
+          <div className="relative z-10 -mt-8 rounded-[1.75rem] border border-border/70 bg-card p-4 shadow-lift">
+            <Label>Which meal?</Label>
+
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {MEAL_SLOTS.map((option) => {
+                const isTaken = taken.has(option);
+                const selected = slot === option;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    disabled={isTaken || busy || pendingMeal !== null}
+                    onClick={() => {
+                      tapHaptic(6);
+                      setSlot(option);
+                    }}
+                    className={cn(
+                      'flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-[0.78rem] font-semibold transition active:scale-[0.97] disabled:opacity-60',
+                      selected
+                        ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                        : 'border-border/70 bg-background/60 text-foreground',
+                      isTaken && 'border-dashed bg-muted/60 text-muted-foreground',
+                    )}
+                  >
+                    <SlotIcon slot={option} className="size-[1.15rem]" />
+                    {MEAL_SLOT_LABELS[option]}
+                    <span
+                      className={cn(
+                        'text-[0.58rem] font-medium uppercase tracking-wide',
+                        selected ? 'text-primary-foreground/80' : 'text-muted-foreground',
+                      )}
+                    >
+                      {isTaken ? 'Posted' : selected ? 'Selected' : '\u00A0'}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="relative z-10 -mt-8 rounded-[1.75rem] border border-border/70 bg-card p-4 shadow-lift">
-              <Label>Which meal?</Label>
-
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                {MEAL_SLOTS.map((option) => {
-                  const isTaken = taken.has(option);
-                  const selected = slot === option;
+            <div className="mt-4">
+              <Label>Who can see this?</Label>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {[
+                  { value: 'public' as const, icon: Globe2 },
+                  { value: 'friends' as const, icon: LockKeyhole },
+                ].map((option) => {
+                  const Icon = option.icon;
+                  const selected = audience === option.value;
+                  const disabled =
+                    busy ||
+                    pendingMeal !== null ||
+                    (me.data?.visibility === 'private' && option.value === 'public');
                   return (
                     <button
-                      key={option}
+                      key={option.value}
                       type="button"
-                      disabled={isTaken || busy || pendingMeal !== null}
+                      disabled={disabled}
                       onClick={() => {
                         tapHaptic(6);
-                        setSlot(option);
+                        setAudience(option.value);
                       }}
                       className={cn(
-                        'flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-[0.78rem] font-semibold transition active:scale-[0.97] disabled:opacity-60',
+                        'flex items-center justify-center gap-2 rounded-xl border px-2 py-2.5 text-[0.78rem] font-semibold transition active:scale-[0.97] disabled:opacity-50',
                         selected
                           ? 'border-primary bg-primary text-primary-foreground shadow-sm'
                           : 'border-border/70 bg-background/60 text-foreground',
-                        isTaken && 'border-dashed bg-muted/60 text-muted-foreground',
                       )}
                     >
-                      <SlotIcon slot={option} className="size-[1.15rem]" />
-                      {MEAL_SLOT_LABELS[option]}
-                      <span
-                        className={cn(
-                          'text-[0.58rem] font-medium uppercase tracking-wide',
-                          selected ? 'text-primary-foreground/80' : 'text-muted-foreground',
-                        )}
-                      >
-                        {isTaken ? 'Posted' : selected ? 'Selected' : '\u00A0'}
-                      </span>
+                      <Icon className="size-4" />
+                      {MEAL_AUDIENCE_LABELS[option.value]}
                     </button>
                   );
                 })}
               </div>
-
-              <div className="mt-4">
-                <Label>Who can see this?</Label>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  {[
-                    { value: 'public' as const, icon: Globe2 },
-                    { value: 'friends' as const, icon: LockKeyhole },
-                  ].map((option) => {
-                    const Icon = option.icon;
-                    const selected = audience === option.value;
-                    const disabled =
-                      busy ||
-                      pendingMeal !== null ||
-                      (me.data?.visibility === 'private' && option.value === 'public');
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        disabled={disabled}
-                        onClick={() => {
-                          tapHaptic(6);
-                          setAudience(option.value);
-                        }}
-                        className={cn(
-                          'flex items-center justify-center gap-2 rounded-xl border px-2 py-2.5 text-[0.78rem] font-semibold transition active:scale-[0.97] disabled:opacity-50',
-                          selected
-                            ? 'border-primary bg-primary text-primary-foreground shadow-sm'
-                            : 'border-border/70 bg-background/60 text-foreground',
-                        )}
-                      >
-                        <Icon className="size-4" />
-                        {MEAL_AUDIENCE_LABELS[option.value]}
-                      </button>
-                    );
-                  })}
-                </div>
-                {me.data?.visibility === 'private' ? (
-                  <p className="mt-1.5 text-xs text-muted-foreground">
-                    Your account is private, so plates stay friends-only.
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="mt-4">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="caption">Caption</Label>
-                  <span className="text-[0.68rem] tabular-nums text-muted-foreground">
-                    {caption.length}/280
-                  </span>
-                </div>
-                <Textarea
-                  id="caption"
-                  rows={2}
-                  maxLength={280}
-                  placeholder="What’s on the plate?"
-                  value={caption}
-                  disabled={busy || pendingMeal !== null}
-                  onChange={(event) => setCaption(event.target.value)}
-                  className="mt-2"
-                />
-              </div>
-
-              {error ? (
-                <p className="mt-3 flex items-start gap-2 rounded-xl bg-destructive/8 px-3 py-2.5 text-sm text-destructive">
-                  <AlertCircle className="mt-0.5 size-4 shrink-0" />
-                  {error}
+              {me.data?.visibility === 'private' ? (
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  Your account is private, so plates stay friends-only.
                 </p>
               ) : null}
-
-              <Button
-                size="lg"
-                className="mt-4 w-full"
-                disabled={busy || allTaken}
-                onClick={() => void handlePost()}
-              >
-                {busy ? (
-                  <>
-                    <Spinner />
-                    {stage === 'uploading' ? `Uploading ${progress}%` : stageLabel[stage]}
-                  </>
-                ) : (
-                  <>
-                    <Send className="size-4" />
-                    Post {MEAL_SLOT_LABELS[slot].toLowerCase()}
-                  </>
-                )}
-              </Button>
-
-              {busy ? (
-                <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-primary transition-[width] duration-300"
-                    style={{ width: `${stage === 'uploading' ? Math.max(6, progress) : 12}%` }}
-                  />
-                </div>
-              ) : null}
             </div>
+
+            <div className="mt-4">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="caption">Caption</Label>
+                <span className="text-[0.68rem] tabular-nums text-muted-foreground">
+                  {caption.length}/280
+                </span>
+              </div>
+              <Textarea
+                id="caption"
+                rows={2}
+                maxLength={280}
+                placeholder="What’s on the plate?"
+                value={caption}
+                disabled={busy || pendingMeal !== null}
+                onChange={(event) => setCaption(event.target.value)}
+                className="mt-2"
+              />
+            </div>
+
+            {error ? (
+              <p className="mt-3 flex items-start gap-2 rounded-xl bg-destructive/8 px-3 py-2.5 text-sm text-destructive">
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                {error}
+              </p>
+            ) : null}
+
+            <Button
+              size="lg"
+              className="mt-4 w-full"
+              disabled={busy || allTaken}
+              onClick={() => void handlePost()}
+            >
+              {busy ? (
+                <>
+                  <Spinner />
+                  {stage === 'uploading' ? `Uploading ${progress}%` : stageLabel[stage]}
+                </>
+              ) : (
+                <>
+                  <Send className="size-4" />
+                  Post {MEAL_SLOT_LABELS[slot].toLowerCase()}
+                </>
+              )}
+            </Button>
+
+            {busy ? (
+              <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary transition-[width] duration-300"
+                  style={{ width: `${stage === 'uploading' ? Math.max(6, progress) : 12}%` }}
+                />
+              </div>
+            ) : null}
           </div>
+        </div>
       )}
     </div>
   );
