@@ -1,9 +1,20 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+  type TouchEvent,
+} from 'react';
+import { Link, useLocation, useNavigate, useParams, type Location } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Flag,
   Globe2,
   Heart,
@@ -39,7 +50,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { useLikeMeal } from '@/features/feed/useLikeMeal';
 import { PlateComments } from '@/features/meal/PlateComments';
 import { useDeleteMeal, useMeal, useUpdateMeal } from '@/features/meal/useMeal';
-import { useMe } from '@/features/profile/useProfile';
+import { useMe, useUserMeals } from '@/features/profile/useProfile';
 import { useReport } from '@/features/social/useSocial';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { ApiError } from '@/lib/api';
@@ -118,11 +129,13 @@ function ManagePlate({
   meal,
   onClose,
   onNavigate,
+  fromProfile,
   ref,
 }: {
   meal: FeedMeal;
   onClose: () => void;
   onNavigate: (href: string) => void;
+  fromProfile: boolean;
   ref?: Ref<EditorHandle>;
 }) {
   const me = useMe();
@@ -243,6 +256,10 @@ function ManagePlate({
     remove.mutate(undefined, {
       onSuccess: () => {
         showToast({ message: 'Plate deleted', tone: 'info' });
+        if (fromProfile) {
+          exitBack();
+          return;
+        }
         dismiss();
         navigate('/me', { replace: true });
       },
@@ -468,12 +485,15 @@ function ReportPlate({ mealId, onClose }: { mealId: string; onClose: () => void 
 export function PlateDetailPage() {
   const { mealId } = useParams<{ mealId: string }>();
   const navigate = useNavigate();
+  const { state } = useLocation() as Location<{ profileHandle?: string } | null>;
+  const profileHandle = state?.profileHandle;
+  const profileMeals = useUserMeals(profileHandle);
   const { user } = useAuth();
   const mealQuery = useMeal(mealId);
   const like = useLikeMeal();
   const { showToast } = useToast();
-  const [imageFailed, setImageFailed] = useState(false);
-  const [imageLoaded, setImageLoaded] = useState(false);
+  const [failedImage, setFailedImage] = useState<string>();
+  const [loadedImage, setLoadedImage] = useState<string>();
   const [editing, setEditing] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [captionExpanded, setCaptionExpanded] = useState(false);
@@ -484,6 +504,12 @@ export function PlateDetailPage() {
   const editTriggerRef = useRef<HTMLButtonElement>(null);
   const reportTriggerRef = useRef<HTMLButtonElement>(null);
   const captionToggleRef = useRef<HTMLButtonElement>(null);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+
+  const plates = profileMeals.data?.meals ?? [];
+  const plateIndex = plates.findIndex((plate) => plate.mealId === mealId);
+  const canBrowse = plateIndex !== -1 && plates.length > 1;
+  const browsingPaused = editing || reporting;
 
   const closeEditor = useCallback(() => {
     setEditing(false);
@@ -498,8 +524,6 @@ export function PlateDetailPage() {
   const navigateTo = useCallback((href: string) => navigate(href), [navigate]);
 
   useEffect(() => {
-    setImageFailed(false);
-    setImageLoaded(false);
     setEditing(false);
     setReporting(false);
     setCaptionExpanded(false);
@@ -545,18 +569,111 @@ export function PlateDetailPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [editing, reporting, closeReport]);
 
-  if (mealQuery.isPending) {
+  function changePlate(offset: -1 | 1) {
+    if (!canBrowse || browsingPaused) return;
+    const next = plates[plateIndex + offset];
+    if (next) {
+      // Keep a single history entry for the whole visit to the profile's plates.
+      navigate(`/plate/${next.mealId}`, { replace: true, state: { profileHandle } });
+    }
+  }
+
+  function startSwipe(event: TouchEvent<HTMLElement>) {
+    const touch = event.touches[0];
+    swipeStart.current = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+  }
+
+  function cancelSwipe() {
+    swipeStart.current = null;
+  }
+
+  function finishSwipe(event: TouchEvent<HTMLElement>) {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (!start || event.touches.length > 0) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      changePlate(dx < 0 ? 1 : -1);
+    }
+  }
+
+  function goBack() {
+    if (editing) {
+      editorApi.current?.requestBack();
+      return;
+    }
+    navigate(-1);
+  }
+
+  function renderPage(content: ReactNode, actions?: ReactNode) {
+    const pagerButton =
+      'h-11 gap-1 px-2 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-transparent aria-disabled:active:scale-100';
+
     return (
-      <div
-        className="px-4 pt-6 lg:mx-auto lg:max-w-[31rem]"
-        aria-busy="true"
-        aria-label="Loading plate"
-      >
-        <div className="skeleton h-9 w-24 rounded-xl" />
-        <div className="skeleton mt-4 aspect-[4/5] w-full rounded-[1.85rem]" />
+      <div className="pb-8">
+        <div className="flex items-center justify-between gap-2 px-4 pt-3 lg:px-8">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2 h-11"
+            aria-label={profileHandle ? 'Back to profile' : undefined}
+            onClick={goBack}
+          >
+            <ArrowLeft className="size-4" aria-hidden />
+            {profileHandle ? 'Profile' : 'Back'}
+          </Button>
+          {actions}
+        </div>
+
+        {canBrowse ? (
+          <nav
+            aria-label="Browse profile plates"
+            className="mx-4 mb-2 mt-1 flex items-center justify-between gap-1 border-y border-border/70 lg:mx-8"
+          >
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={pagerButton}
+              aria-label="Newer plate"
+              aria-disabled={browsingPaused || plateIndex === 0}
+              onClick={() => changePlate(-1)}
+            >
+              <ChevronLeft className="size-4" aria-hidden />
+              Newer
+            </Button>
+            <p className="text-center text-xs tabular-nums text-muted-foreground" role="status">
+              Plate {plateIndex + 1} of {plates.length}
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={pagerButton}
+              aria-label="Older plate"
+              aria-disabled={browsingPaused || plateIndex === plates.length - 1}
+              onClick={() => changePlate(1)}
+            >
+              Older
+              <ChevronRight className="size-4" aria-hidden />
+            </Button>
+          </nav>
+        ) : null}
+
+        {content}
+      </div>
+    );
+  }
+
+  if (mealQuery.isPending) {
+    return renderPage(
+      <div className="px-4 pt-2 lg:px-8" aria-busy="true" aria-label="Loading plate">
+        <div className="skeleton aspect-[4/5] max-h-[min(24rem,44dvh)] w-full rounded-[1.85rem] md:aspect-[4/3] lg:aspect-[6/7] lg:max-h-none lg:w-[57%]" />
         <div className="skeleton mt-4 h-5 w-40 rounded-full" />
         <div className="skeleton mt-2 h-4 w-56 rounded-full" />
-      </div>
+      </div>,
     );
   }
 
@@ -569,12 +686,8 @@ export function PlateDetailPage() {
         ? mealQuery.error.message
         : 'Try again in a moment.';
 
-    return (
-      <div className="px-4 pt-6 lg:mx-auto lg:max-w-[31rem]">
-        <Button variant="ghost" size="sm" className="-ml-2 mb-4 h-11" onClick={() => navigate(-1)}>
-          <ArrowLeft className="size-4" />
-          Back
-        </Button>
+    return renderPage(
+      <div className="px-4 pt-2 lg:mx-auto lg:max-w-[31rem]">
         <div className="rounded-2xl border border-border/70 bg-card p-6 text-center shadow-soft">
           <h1 className="font-display text-2xl text-balance">{title}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{message}</p>
@@ -602,7 +715,7 @@ export function PlateDetailPage() {
             </>
           )}
         </div>
-      </div>
+      </div>,
     );
   }
 
@@ -613,6 +726,8 @@ export function PlateDetailPage() {
   const longCaption = (meal.caption?.length ?? 0) > 140;
   const dishName = meal.analysis?.dishName;
   const analyzing = meal.analysisStatus === 'pending' || meal.analysisStatus === 'in_progress';
+  const imageLoaded = loadedImage === meal.imageUrl;
+  const swipeEnabled = canBrowse && !browsingPaused;
 
   async function sharePlate() {
     const url = `${window.location.origin}/plate/${meal.mealId}`;
@@ -635,70 +750,61 @@ export function PlateDetailPage() {
     }
   }
 
-  function goBack() {
-    if (editing) {
-      editorApi.current?.requestBack();
-      return;
-    }
-    navigate(-1);
-  }
-
-  return (
-    <div className="animate-fade-in pb-8">
-      <div className="flex items-center justify-between gap-2 px-4 pt-3 lg:px-8">
-        <Button variant="ghost" size="sm" className="-ml-2 h-11" onClick={goBack}>
-          <ArrowLeft className="size-4" />
-          Back
+  const actions = (
+    <div className="flex items-center gap-1">
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Share this plate"
+        onClick={() => void sharePlate()}
+      >
+        <Share2 className="size-5" />
+      </Button>
+      {mine ? (
+        <Button
+          ref={editTriggerRef}
+          variant="outline"
+          size="sm"
+          className="h-11"
+          aria-expanded={editing}
+          onClick={() => (editing ? editorApi.current?.requestClose() : setEditing(true))}
+        >
+          {editing ? <X className="size-4" /> : <Pencil className="size-4" />}
+          {editing ? 'Close' : 'Edit plate'}
         </Button>
-        <div className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Share this plate"
-            onClick={() => void sharePlate()}
-          >
-            <Share2 className="size-5" />
-          </Button>
-          {mine ? (
-            <Button
-              ref={editTriggerRef}
-              variant="outline"
-              size="sm"
-              className="h-11"
-              aria-expanded={editing}
-              onClick={() => (editing ? editorApi.current?.requestClose() : setEditing(true))}
-            >
-              {editing ? <X className="size-4" /> : <Pencil className="size-4" />}
-              {editing ? 'Close' : 'Edit plate'}
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button ref={reportTriggerRef} variant="ghost" size="icon" aria-label="More options">
+              <MoreHorizontal className="size-5" />
             </Button>
-          ) : (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  ref={reportTriggerRef}
-                  variant="ghost"
-                  size="icon"
-                  aria-label="More options"
-                >
-                  <MoreHorizontal className="size-5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
-                  onSelect={() => setReporting(true)}
-                >
-                  <Flag className="size-4" />
-                  Report this plate
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </div>
-      </div>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive"
+              onSelect={() => setReporting(true)}
+            >
+              <Flag className="size-4" />
+              Report this plate
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
+  );
 
+  return renderPage(
+    <>
       <div className="lg:grid lg:grid-cols-[minmax(0,1.18fr)_minmax(0,0.82fr)] lg:items-stretch lg:gap-10 lg:px-8">
-        <article className="mx-4 mt-2 overflow-hidden rounded-[1.85rem] bg-neutral-900 shadow-lift ring-1 ring-black/5 lg:mx-0 lg:mt-0 lg:self-start">
+        <article
+          className={cn(
+            'mx-4 mt-2 overflow-hidden rounded-[1.85rem] bg-neutral-900 shadow-lift ring-1 ring-black/5 lg:mx-0 lg:self-start',
+            swipeEnabled && '[touch-action:pan-y_pinch-zoom]',
+          )}
+          onTouchStart={swipeEnabled ? startSwipe : undefined}
+          onTouchEnd={swipeEnabled ? finishSwipe : undefined}
+          onTouchCancel={swipeEnabled ? cancelSwipe : undefined}
+        >
           <div
             className={cn(
               'relative aspect-[4/5] w-full md:aspect-[4/3] lg:aspect-[6/7] lg:max-h-none',
@@ -707,7 +813,7 @@ export function PlateDetailPage() {
                 : 'max-h-[min(24rem,44dvh)] [@media(max-height:720px)]:max-h-[min(24rem,34dvh)]',
             )}
           >
-            {imageFailed || !meal.imageUrl ? (
+            {!meal.imageUrl || failedImage === meal.imageUrl ? (
               <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-accent via-secondary to-muted">
                 <div className="grid size-16 place-items-center rounded-full bg-card/70 text-primary shadow-soft">
                   <Utensils className="size-7" />
@@ -723,6 +829,7 @@ export function PlateDetailPage() {
                   )}
                 />
                 <img
+                  key={meal.imageUrl}
                   src={meal.imageUrl}
                   alt={
                     mine
@@ -736,10 +843,10 @@ export function PlateDetailPage() {
                   decoding="async"
                   fetchPriority="high"
                   ref={(node) => {
-                    if (node?.complete) setImageLoaded(true);
+                    if (node?.complete && node.naturalWidth > 0) setLoadedImage(meal.imageUrl);
                   }}
-                  onLoad={() => setImageLoaded(true)}
-                  onError={() => setImageFailed(true)}
+                  onLoad={() => setLoadedImage(meal.imageUrl)}
+                  onError={() => setFailedImage(meal.imageUrl)}
                 />
               </>
             )}
@@ -871,6 +978,7 @@ export function PlateDetailPage() {
                   meal={meal}
                   onClose={closeEditor}
                   onNavigate={navigateTo}
+                  fromProfile={Boolean(profileHandle)}
                 />
               </div>
             ) : null}
@@ -893,6 +1001,7 @@ export function PlateDetailPage() {
           />
         </div>
       </div>
-    </div>
+    </>,
+    actions,
   );
 }

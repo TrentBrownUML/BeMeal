@@ -4,9 +4,9 @@ import { Camera, Download, LogOut, Pencil, Sparkles, UserPlus } from 'lucide-rea
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { ProfileAvatar, ProfileHeader, ProfileHeaderSkeleton } from '@/components/ProfileHeader';
-import { ProfilePlates } from '@/components/ProfilePlates';
+import { ProfilePlates, ProfilePlatesSkeleton } from '@/components/ProfilePlates';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { useMe, useUserMeals } from '@/features/profile/useProfile';
+import { useMe } from '@/features/profile/useProfile';
 import { useFollowDecision, useFollowRequests } from '@/features/social/useSocial';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import { cn } from '@/lib/utils';
@@ -16,12 +16,10 @@ function ProfileSkeleton() {
     <div className="space-y-5 pt-6" aria-busy="true" aria-label="Loading your profile">
       <ProfileHeaderSkeleton />
       <div className="mx-4">
-        <div className="skeleton h-5 w-32 rounded-full" />
-        <div className="mt-3 grid grid-cols-3 gap-1.5">
-          {Array.from({ length: 6 }, (_, index) => (
-            <div key={index} className="skeleton aspect-square rounded-xl" />
-          ))}
+        <div className="flex h-11 items-center">
+          <div className="skeleton h-5 w-24 rounded-full" />
         </div>
+        <ProfilePlatesSkeleton />
       </div>
     </div>
   );
@@ -31,7 +29,6 @@ export function ProfilePage() {
   const { signOut } = useAuth();
   const { showToast } = useToast();
   const me = useMe();
-  const meals = useUserMeals(me.data?.handle);
   const requests = useFollowRequests();
   const decision = useFollowDecision();
   const { canInstall, install } = useInstallPrompt();
@@ -71,7 +68,6 @@ export function ProfilePage() {
   }
 
   const profile = me.data;
-  const plates = meals.data?.meals ?? [];
 
   return (
     <div className="animate-fade-in space-y-5 pb-6 pt-6">
@@ -133,11 +129,9 @@ export function ProfilePage() {
 
       <ProfilePlates
         title="Your plates"
-        meals={plates}
-        count={profile.postCount}
-        hint="Tap a plate to see it full size, change its caption, or delete it."
+        handle={profile.handle}
         empty={
-          <div className="mx-4 rounded-2xl border border-dashed border-border/80 bg-card/40 p-6 text-center">
+          <div className="rounded-2xl border border-dashed border-border/80 bg-card/40 p-6 text-center">
             <div className="mx-auto grid size-12 place-items-center rounded-full bg-accent text-accent-foreground">
               <Camera className="size-5" />
             </div>

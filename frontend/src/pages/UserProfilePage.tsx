@@ -12,8 +12,8 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
 import { ProfileHeader, ProfileHeaderSkeleton } from '@/components/ProfileHeader';
-import { ProfilePlates } from '@/components/ProfilePlates';
-import { useUserMeals, useUserProfile } from '@/features/profile/useProfile';
+import { ProfilePlates, ProfilePlatesSkeleton } from '@/components/ProfilePlates';
+import { useUserProfile } from '@/features/profile/useProfile';
 import { useBlock, useFollow, useReport } from '@/features/social/useSocial';
 import { ApiError } from '@/lib/api';
 
@@ -22,7 +22,6 @@ export function UserProfilePage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const profile = useUserProfile(handle);
-  const meals = useUserMeals(handle);
   const follow = useFollow();
   const block = useBlock();
   const report = useReport();
@@ -41,10 +40,11 @@ export function UserProfilePage() {
     return (
       <div className="space-y-5 pt-4" aria-busy="true" aria-label="Loading profile">
         <ProfileHeaderSkeleton />
-        <div className="mx-4 grid grid-cols-3 gap-1.5">
-          {Array.from({ length: 6 }, (_, index) => (
-            <div key={index} className="skeleton aspect-square rounded-xl" />
-          ))}
+        <div className="mx-4">
+          <div className="flex h-11 items-center">
+            <div className="skeleton h-5 w-16 rounded-full" />
+          </div>
+          <ProfilePlatesSkeleton />
         </div>
       </div>
     );
@@ -78,8 +78,6 @@ export function UserProfilePage() {
 
   const following = person.followState === 'following';
   const requested = person.followState === 'requested';
-  const plates = meals.data?.meals ?? [];
-  const locked = meals.data?.locked ?? false;
 
   async function onToggleBlock() {
     if (!confirmingBlock) {
@@ -213,34 +211,31 @@ export function UserProfilePage() {
         </section>
       ) : null}
 
-      {locked ? (
-        <div className="mx-4 rounded-2xl border border-border/70 bg-card p-6 text-center shadow-soft">
-          <div className="mx-auto grid size-12 place-items-center rounded-full bg-muted text-muted-foreground">
-            <LockKeyhole className="size-5" />
-          </div>
-          <p className="mt-3 text-sm font-semibold">This table is private</p>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            {requested
-              ? 'Your follow request is waiting for approval.'
-              : 'Follow this account to see their plates.'}
-          </p>
-        </div>
-      ) : (
-        <ProfilePlates
-          title="Plates"
-          meals={plates}
-          count={person.postCount}
-          hint="Tap a plate to see it full size."
-          empty={
-            <div className="mx-4 rounded-2xl border border-dashed border-border/80 bg-card/40 p-6 text-center">
-              <p className="text-sm font-semibold">No plates yet</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                When they share a plate, it will appear here.
-              </p>
+      <ProfilePlates
+        title="Plates"
+        handle={person.handle}
+        locked={
+          <div className="rounded-2xl border border-border/70 bg-card p-6 text-center shadow-soft">
+            <div className="mx-auto grid size-12 place-items-center rounded-full bg-muted text-muted-foreground">
+              <LockKeyhole className="size-5" />
             </div>
-          }
-        />
-      )}
+            <p className="mt-3 text-sm font-semibold">This table is private</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              {requested
+                ? 'Your follow request is waiting for approval.'
+                : 'Follow this account to see their plates.'}
+            </p>
+          </div>
+        }
+        empty={
+          <div className="rounded-2xl border border-dashed border-border/80 bg-card/40 p-6 text-center">
+            <p className="text-sm font-semibold">No plates yet</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              When they share a plate, it will appear here.
+            </p>
+          </div>
+        }
+      />
     </div>
   );
 }

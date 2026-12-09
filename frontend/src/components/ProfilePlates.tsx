@@ -1,82 +1,116 @@
 import { useState, type ReactNode } from 'react';
-import { LayoutGrid, List } from 'lucide-react';
-import type { FeedMeal } from '@bemeal/shared';
-import { PlateGrid } from './PlateGrid';
-import { PlateList } from './PlateList';
-import { cn } from '@/lib/utils';
+import { Link } from 'react-router-dom';
+import { ChevronRight, LockKeyhole, Utensils } from 'lucide-react';
+import { MEAL_AUDIENCE_LABELS, MEAL_SLOT_LABELS, type FeedMeal } from '@bemeal/shared';
+import { Button } from '@/components/ui/button';
+import { useUserMeals } from '@/features/profile/useProfile';
+import { formatShortDate } from '@/lib/utils';
 
-/**
- * The plate collection shared by your profile and everyone else's. Both can
- * switch between the compact grid and the scan-friendly list.
- */
-export function ProfilePlates({
-  title,
-  meals,
-  count,
-  empty,
-  hint,
-}: {
-  title: string;
-  meals: FeedMeal[];
-  count: number;
-  empty: ReactNode;
-  hint?: ReactNode;
-}) {
-  const [view, setView] = useState<'grid' | 'list'>('grid');
+const gridClassName = 'grid grid-cols-3 gap-1.5';
+
+function PlateTile({ meal, profileHandle }: { meal: FeedMeal; profileHandle: string }) {
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const friendsOnly = meal.audience === 'friends';
+  const label = [
+    `${MEAL_SLOT_LABELS[meal.slot]} plate`,
+    formatShortDate(meal.mealDate),
+    meal.caption || meal.analysis?.dishName,
+    friendsOnly && MEAL_AUDIENCE_LABELS.friends,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   return (
-    <section>
-      <div className="mb-2 flex items-center justify-between gap-2 px-5">
-        <div className="flex items-baseline gap-2">
-          <h2 className="text-sm font-semibold">{title}</h2>
-          <span className="text-[0.7rem] font-semibold tabular-nums text-muted-foreground">
-            {count}
-          </span>
+    <Link
+      to={`/plate/${meal.mealId}`}
+      state={{ profileHandle }}
+      aria-label={label}
+      className="group relative aspect-square overflow-hidden rounded-lg bg-muted transition active:scale-[0.97] focus-visible:z-10"
+    >
+      {meal.imageUrl && failedUrl !== meal.imageUrl ? (
+        <img
+          src={meal.imageUrl}
+          alt=""
+          className="size-full object-cover transition-[filter] group-hover:brightness-90"
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailedUrl(meal.imageUrl)}
+        />
+      ) : (
+        <div className="grid size-full place-items-center text-muted-foreground">
+          <Utensils className="size-5" aria-hidden />
         </div>
-        {meals.length > 0 ? (
-          <div
-            role="group"
-            aria-label="Plate layout"
-            className="flex rounded-lg border border-border/70 bg-card/70 p-0.5"
-          >
-            {(
-              [
-                { view: 'grid', label: 'Grid', icon: LayoutGrid },
-                { view: 'list', label: 'List', icon: List },
-              ] as const
-            ).map((option) => {
-              const Icon = option.icon;
-              const selected = view === option.view;
-              return (
-                <button
-                  key={option.view}
-                  type="button"
-                  aria-label={`${option.label} view`}
-                  aria-pressed={selected}
-                  onClick={() => setView(option.view)}
-                  className={cn(
-                    'grid size-7 place-items-center rounded-md transition',
-                    selected
-                      ? 'bg-primary text-primary-foreground shadow-sm'
-                      : 'text-muted-foreground active:bg-accent/60',
-                  )}
-                >
-                  <Icon className="size-3.5" />
-                </button>
-              );
-            })}
-          </div>
+      )}
+      {friendsOnly ? (
+        <span className="absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-black/75 text-white">
+          <LockKeyhole className="size-3" aria-hidden />
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+export function ProfilePlatesSkeleton() {
+  return (
+    <div className={gridClassName} aria-busy="true" aria-label="Loading plates">
+      {Array.from({ length: 6 }, (_, index) => (
+        <div key={index} className="skeleton aspect-square rounded-lg" />
+      ))}
+    </div>
+  );
+}
+
+export function ProfilePlates({
+  title,
+  handle,
+  empty,
+  locked,
+}: {
+  title: string;
+  handle: string;
+  empty: ReactNode;
+  locked?: ReactNode;
+}) {
+  const query = useUserMeals(handle);
+  const meals = query.data?.meals ?? [];
+
+  if (query.data?.locked && locked) return <div className="mx-4">{locked}</div>;
+
+  return (
+    <section className="px-4" aria-label={title}>
+      <div className="flex min-h-11 items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">{title}</h2>
+        {meals.length > 1 ? (
+          <Button asChild variant="link" size="sm" className="-mr-1 h-11 gap-1 px-1">
+            <Link to={`/plate/${meals[0].mealId}`} state={{ profileHandle: handle }}>
+              Browse plates
+              <ChevronRight className="size-4" aria-hidden />
+            </Link>
+          </Button>
         ) : null}
       </div>
 
-      {view === 'list' && meals.length > 0 ? (
-        <PlateList meals={meals} />
-      ) : (
-        <PlateGrid meals={meals} empty={empty} />
-      )}
-
-      {meals.length > 0 && hint ? (
-        <p className="mt-2 px-5 text-[0.68rem] leading-relaxed text-muted-foreground">{hint}</p>
+      {query.isPending ? <ProfilePlatesSkeleton /> : null}
+      {meals.length > 0 ? (
+        <div className={gridClassName}>
+          {meals.map((meal) => (
+            <PlateTile key={meal.mealId} meal={meal} profileHandle={handle} />
+          ))}
+        </div>
+      ) : null}
+      {query.data && meals.length === 0 ? empty : null}
+      {query.isLoadingError ? (
+        <div className="rounded-lg border border-border bg-card px-4 py-3">
+          <p className="text-sm font-medium">Couldn’t load plates</p>
+          <Button
+            variant="link"
+            size="sm"
+            className="-ml-1 h-11 px-1"
+            onClick={() => void query.refetch()}
+          >
+            Try again
+          </Button>
+        </div>
       ) : null}
     </section>
   );
