@@ -52,8 +52,6 @@ function PlateNotes({
   analysis: MealAnalysis;
   onToggle: (open: boolean) => void;
 }) {
-  if (analysis.tags.length === 0) return null;
-
   return (
     <details
       className="group mx-4 mt-5 border-t border-border/60 pt-1 lg:mx-0"
@@ -67,11 +65,44 @@ function PlateNotes({
           aria-hidden
         />
       </summary>
-      <div className="pb-1 pl-6">
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          {analysis.tags.join(' · ')}
-        </p>
-      </div>
+      <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-2.5 pb-1 pl-6 text-xs leading-relaxed wrap-anywhere [&_dt]:text-muted-foreground">
+        <div>
+          <dt>Dish</dt>
+          <dd>{analysis.dishName}</dd>
+        </div>
+        <div>
+          <dt>Cuisine</dt>
+          <dd>{analysis.cuisine ?? 'Unknown'}</dd>
+        </div>
+        <div>
+          <dt>Meal slot guess</dt>
+          <dd>{MEAL_SLOT_LABELS[analysis.mealSlotGuess]}</dd>
+        </div>
+        <div>
+          <dt>Estimated calories</dt>
+          <dd className="tabular-nums">
+            {analysis.caloriesEstimate == null
+              ? 'Unavailable'
+              : `${analysis.caloriesEstimate.toLocaleString('en-US')} kcal`}
+          </dd>
+        </div>
+        <div>
+          <dt>Confidence</dt>
+          <dd className="tabular-nums">{Math.round(analysis.confidence * 100)}%</dd>
+        </div>
+        <div>
+          <dt>Model</dt>
+          <dd>{analysis.model}</dd>
+        </div>
+        <div className="col-span-2">
+          <dt>Tags</dt>
+          <dd>{analysis.tags.join(' · ') || 'None'}</dd>
+        </div>
+        <div className="col-span-2">
+          <dt>Suggestion</dt>
+          <dd>{analysis.suggestion}</dd>
+        </div>
+      </dl>
     </details>
   );
 }
@@ -857,9 +888,7 @@ export function PlateDetailPage() {
             viewerId={user?.userId}
             ownerId={meal.userId}
             className={
-              !editing && !reporting && !notesExpanded && meal.analysis?.tags.length
-                ? 'mt-3'
-                : undefined
+              !editing && !reporting && !notesExpanded && meal.analysis ? 'mt-3' : undefined
             }
           />
         </div>
