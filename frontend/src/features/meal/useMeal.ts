@@ -16,6 +16,10 @@ export function useMeal(mealId: string | undefined) {
     enabled: Boolean(mealId) && status === 'signed_in',
     queryFn: async () => api.meal(await tokenOrThrow(getIdToken), mealId!),
     staleTime: 30_000,
+    refetchInterval: (query) => {
+      const analysisStatus = query.state.data?.meal.analysisStatus;
+      return analysisStatus === 'pending' || analysisStatus === 'in_progress' ? 6000 : false;
+    },
   });
 }
 

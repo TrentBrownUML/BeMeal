@@ -45,17 +45,8 @@ import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { ApiError } from '@/lib/api';
 import { cn, formatShortDate, formatTime, initialsFromName } from '@/lib/utils';
 
-/**
- * One quiet, optional read of the photo. The caption is the plate's title; this
- * is a guess the person can open, never a report about the meal.
- */
-function PlateNotes({ analysis, hasCaption }: { analysis: MealAnalysis; hasCaption: boolean }) {
-  const hasTags = analysis.tags.length > 0;
-  // When a caption owns the title, the guess appears only if it is the one
-  // thing the disclosure can add. A captionless plate already names the dish in
-  // its subtitle, so its disclosure adds tags only.
-  const showDishName = hasCaption && !hasTags && Boolean(analysis.dishName);
-  if (!hasTags && !showDishName) return null;
+function PlateNotes({ analysis }: { analysis: MealAnalysis }) {
+  if (analysis.tags.length === 0) return null;
 
   return (
     <details className="group mx-4 mt-5 border-t border-border/60 pt-1 lg:mx-0">
@@ -68,19 +59,9 @@ function PlateNotes({ analysis, hasCaption }: { analysis: MealAnalysis; hasCapti
         />
       </summary>
       <div className="pb-1 pl-6">
-        {showDishName ? (
-          <p className="mt-1 text-sm leading-snug">Looks like {analysis.dishName.toLowerCase()}.</p>
-        ) : null}
-        {hasTags ? (
-          <p
-            className={cn(
-              'text-xs leading-relaxed text-muted-foreground',
-              showDishName ? 'mt-1.5' : 'mt-1',
-            )}
-          >
-            {analysis.tags.join(' · ')}
-          </p>
-        ) : null}
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          {analysis.tags.join(' · ')}
+        </p>
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
           A guess from the photo, not a review of the meal.
         </p>
@@ -591,6 +572,8 @@ export function PlateDetailPage() {
   const author = meal.author;
   const slotLabel = MEAL_SLOT_LABELS[meal.slot];
   const longCaption = (meal.caption?.length ?? 0) > 140;
+  const dishName = meal.analysis?.dishName;
+  const analyzing = meal.analysisStatus === 'pending' || meal.analysisStatus === 'in_progress';
 
   async function sharePlate() {
     const url = `${window.location.origin}/plate/${meal.mealId}`;
@@ -810,25 +793,30 @@ export function PlateDetailPage() {
                   ) : null}
                 </>
               ) : (
-                <>
-                  <h1 className="mt-4 font-display text-pretty font-medium text-[1.45rem] leading-[1.28] tracking-[-0.01em] [overflow-wrap:anywhere] lg:text-[1.6rem]">
-                    {mine
-                      ? `Your ${slotLabel.toLowerCase()}`
-                      : `${author.displayName}’s ${slotLabel.toLowerCase()}`}
-                  </h1>
-                  {meal.analysis?.dishName ? (
-                    <p className="mt-2 text-base leading-relaxed text-muted-foreground">
-                      Looks like {meal.analysis.dishName.toLowerCase()}.
-                    </p>
-                  ) : null}
-                </>
+                <h1 className="mt-4 font-display text-pretty font-medium text-[1.45rem] leading-[1.28] tracking-[-0.01em] [overflow-wrap:anywhere] lg:text-[1.6rem]">
+                  {mine
+                    ? `Your ${slotLabel.toLowerCase()}`
+                    : `${author.displayName}’s ${slotLabel.toLowerCase()}`}
+                </h1>
               )}
+              <div aria-live="polite">
+                {dishName || analyzing ? (
+                  <p className="mt-2 flex items-start gap-1.5 text-sm leading-relaxed text-muted-foreground">
+                    <Sparkles
+                      className={cn(
+                        'mt-1 size-3.5 shrink-0 text-primary',
+                        analyzing && 'animate-soft-pulse',
+                      )}
+                      aria-hidden
+                    />
+                    {dishName ? `Looks like ${dishName.toLowerCase()}.` : 'Reading the plate'}
+                  </p>
+                ) : null}
+              </div>
               <p className="mt-2 text-xs text-muted-foreground">{formatShortDate(meal.mealDate)}</p>
             </div>
 
-            {meal.analysis ? (
-              <PlateNotes analysis={meal.analysis} hasCaption={Boolean(meal.caption)} />
-            ) : null}
+            {meal.analysis ? <PlateNotes analysis={meal.analysis} /> : null}
 
             {editing ? (
               <div ref={editorRef}>

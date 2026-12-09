@@ -1,6 +1,6 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { Camera, Heart, LockKeyhole, RefreshCw, Sparkles, Utensils } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Camera, Heart, LockKeyhole, Maximize2, RefreshCw, Sparkles, Utensils } from 'lucide-react';
 import { MEAL_SLOTS, MEAL_SLOT_LABELS, type FeedMeal, type Meal } from '@bemeal/shared';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -60,6 +60,7 @@ function MealCard({
   const [imageFailed, setImageFailed] = useState(false);
   const author = meal.author;
   const authorLabel = mine ? 'You' : author.displayName;
+  const slotLabel = MEAL_SLOT_LABELS[meal.slot];
 
   return (
     <article
@@ -67,29 +68,45 @@ function MealCard({
       style={{ animationDelay: `${Math.min(index, 4) * 70}ms` }}
     >
       <div className="relative aspect-[4/5] w-full">
-        {imageFailed || !meal.imageUrl ? (
-          <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-accent via-secondary to-muted">
-            <div className="grid size-16 place-items-center rounded-full bg-card/70 text-primary shadow-soft">
-              <Utensils className="size-7" />
+        <Link
+          to={`/plate/${meal.mealId}`}
+          aria-label={
+            mine
+              ? `Open your ${slotLabel.toLowerCase()} plate`
+              : `Open ${author.displayName}’s ${slotLabel.toLowerCase()} plate`
+          }
+          className="group absolute inset-0 block rounded-[1.85rem] focus-visible:-outline-offset-4"
+        >
+          {imageFailed || !meal.imageUrl ? (
+            <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-accent via-secondary to-muted">
+              <div className="grid size-16 place-items-center rounded-full bg-card/70 text-primary shadow-soft">
+                <Utensils className="size-7" />
+              </div>
             </div>
-          </div>
-        ) : (
-          <img
-            src={meal.imageUrl}
-            alt={meal.caption ?? `${MEAL_SLOT_LABELS[meal.slot]} photo`}
-            className="absolute inset-0 size-full object-cover"
-            loading={index === 0 ? 'eager' : 'lazy'}
-            decoding="async"
-            onError={() => setImageFailed(true)}
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/30" />
+          ) : (
+            <img
+              src={meal.imageUrl}
+              alt=""
+              className="absolute inset-0 size-full object-cover"
+              loading={index === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+              onError={() => setImageFailed(true)}
+            />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/30" />
+          <span
+            aria-hidden
+            className="absolute right-3.5 top-3.5 grid size-9 place-items-center rounded-full border border-white/20 bg-black/60 text-white backdrop-blur-md transition-colors group-hover:bg-black/80"
+          >
+            <Maximize2 className="size-4" />
+          </span>
+        </Link>
 
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3.5">
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex min-h-16 items-center justify-between gap-2 py-3.5 pl-3.5 pr-[3.625rem]">
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant="frosted">
               <SlotIcon slot={meal.slot} className="size-3.5 text-white" />
-              {MEAL_SLOT_LABELS[meal.slot]}
+              {slotLabel}
             </Badge>
             {meal.audience === 'friends' ? (
               <Badge variant="frosted">
@@ -98,12 +115,12 @@ function MealCard({
               </Badge>
             ) : null}
           </div>
-          <span className="rounded-full bg-black/25 px-2.5 py-1 text-[0.68rem] font-medium text-white/90 backdrop-blur-md">
+          <span className="shrink-0 rounded-full bg-black/25 px-2.5 py-1 text-[0.68rem] font-medium text-white/90 backdrop-blur-md">
             {formatTime(meal.createdAt)}
           </span>
         </div>
 
-        <div className="absolute inset-x-0 bottom-0 p-4">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4">
           <DishLine meal={meal} />
 
           {meal.caption ? (
@@ -115,7 +132,7 @@ function MealCard({
           <div className="mt-3 flex items-center justify-between gap-3">
             <Link
               to={`/u/${author.handle}`}
-              className="flex min-w-0 items-center gap-2 rounded-full transition active:scale-95"
+              className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-full transition active:scale-95"
               aria-label={`Open ${author.displayName}'s profile`}
             >
               {author.avatarUrl ? (
@@ -151,7 +168,7 @@ function MealCard({
               }
               disabled={likePending}
               onClick={() => onToggleLike(meal.mealId, !meal.likedByMe)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-black/25 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition active:scale-95 disabled:opacity-60"
+              className="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-black/25 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition active:scale-95 disabled:opacity-60"
             >
               <Heart
                 className={cn(
@@ -274,7 +291,8 @@ function Notice({
 
 export function FeedPage() {
   const { user } = useAuth();
-  const [kind, setKind] = useState<FeedKind>('friends');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const kind = searchParams.get('tab') === 'popular' ? 'popular' : 'friends';
   const feed = useFeed(kind);
   const like = useLikeMeal();
   const { refetch } = feed;
@@ -284,6 +302,13 @@ export function FeedPage() {
   const { pull, refreshing } = usePullToRefresh(refresh, !feed.isPending);
 
   const locked = feed.error instanceof ApiError && feed.error.status === 403;
+
+  function setKind(next: FeedKind) {
+    const params = new URLSearchParams(searchParams);
+    if (next === 'popular') params.set('tab', next);
+    else params.delete('tab');
+    setSearchParams(params, { replace: true });
+  }
 
   return (
     <div className="relative">
