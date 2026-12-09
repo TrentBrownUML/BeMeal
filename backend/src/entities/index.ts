@@ -5,6 +5,7 @@ export { FollowEntity } from './follow';
 export { HandleEntity } from './handle';
 export { LikeEntity } from './like';
 export { MealEntity } from './meal';
+export { NotificationEntity } from './notification';
 export { ReportEntity } from './report';
 export { SavedRecipeEntity } from './saved-recipe';
 export { Bemeal } from './service';

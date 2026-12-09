@@ -17,6 +17,11 @@ import {
 import { health } from './health';
 import { likeMealRoute, unlikeMealRoute } from './like-meal';
 import { me } from './me';
+import {
+  markNotificationsReadRoute,
+  notificationsRoute,
+  unreadNotificationCountRoute,
+} from './notifications';
 import { reportRoute } from './report';
 import { updateMealRoute, deleteMealRoute } from './update-meal';
 import { updateMeRoute } from './update-me';
@@ -34,6 +39,9 @@ export const routes: Record<string, RouteHandler> = {
   'POST /v1/me/follow-requests/{handle}/accept': acceptFollowRequestRoute,
   'POST /v1/me/follow-requests/{handle}/decline': declineFollowRequestRoute,
   'GET /v1/me/blocks': blockedListRoute,
+  'GET /v1/notifications': notificationsRoute,
+  'GET /v1/notifications/unread-count': unreadNotificationCountRoute,
+  'POST /v1/notifications/read': markNotificationsReadRoute,
   'GET /v1/feed/friends': friendsFeedRoute,
   'GET /v1/feed/popular': popularFeedRoute,
   'GET /v1/users/{handle}': userRoute,

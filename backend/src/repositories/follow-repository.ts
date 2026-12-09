@@ -2,6 +2,7 @@ import type { FollowState } from '@bemeal/shared';
 import { Bemeal, FollowEntity } from '../entities';
 import { isConditionalCheckFailure } from '../lib/conditional';
 import { isBlockedEitherWay } from './block-repository';
+import { notify } from './notification-repository';
 import { getUserProfile } from './profile-repository';
 import { BlockedError, CannotFollowSelfError, ProfileNotFoundError } from './errors';
 
@@ -70,20 +71,26 @@ export async function followUser(viewerId: string, targetId: string): Promise<Fo
   }
 
   if (target.visibility === 'private') {
+    let created = false;
     try {
       await FollowEntity.create({
         ownerId: targetId,
         kind: 'REQUEST',
         targetId: viewerId,
       }).go();
+      created = true;
     } catch (error) {
       if (!isConditionalCheckFailure(error)) throw error;
+    }
+    if (created) {
+      await notify({ userId: targetId, actorId: viewerId, type: 'follow_request' });
     }
     return { followState: 'requested', followerCount: target.followerCount };
   }
 
+  let followed = false;
   try {
-    await Bemeal.transaction
+    const result = await Bemeal.transaction
       .write(({ Follow, User }) => [
         Follow.create({
           ownerId: viewerId,
@@ -105,8 +112,13 @@ export async function followUser(viewerId: string, targetId: string): Promise<Fo
         User.update({ userId: targetId }).add({ followerCount: 1 }).commit(),
       ])
       .go();
+    followed = !result.canceled;
   } catch (error) {
     if (!isConditionalCheckFailure(error)) throw error;
+  }
+
+  if (followed) {
+    await notify({ userId: targetId, actorId: viewerId, type: 'follow' });
   }
 
   const updated = await getUserProfile(targetId);

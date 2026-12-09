@@ -6,6 +6,7 @@ import { ConnectionsPage } from './pages/ConnectionsPage';
 import { FeedPage } from './pages/FeedPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { NotificationsPage } from './pages/NotificationsPage';
 import { PlateDetailPage } from './pages/PlateDetailPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -31,6 +32,7 @@ export function App() {
           <Route index element={<FeedPage />} />
           <Route path="upload" element={<UploadPage />} />
           <Route path="me" element={<ProfilePage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="u/:handle" element={<UserProfilePage />} />
           <Route path="u/:handle/followers" element={<ConnectionsPage kind="followers" />} />

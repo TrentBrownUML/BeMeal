@@ -4,6 +4,7 @@ import {
   DayEntity,
   DaySlotEntity,
   MealEntity,
+  NotificationEntity,
   SavedRecipeEntity,
   UserEntity,
 } from './index';
@@ -67,6 +68,26 @@ describe('electrodb entities', () => {
     expect(
       SavedRecipeEntity.put({ userId: 'user-1', recipeId: 'recipe-1' }).params().Item,
     ).toMatchObject({ pk: 'USER#user-1', sk: 'SAVED#recipe-1' });
+  });
+
+  it('stores notifications on the recipient partition, sorted by time', () => {
+    const params = NotificationEntity.create({
+      userId: 'user-1',
+      notificationId: 'notification-1',
+      type: 'like',
+      actorId: 'user-2',
+      mealId: 'meal-1',
+      mealSlot: 'lunch',
+      createdAt: '2026-12-01T12:00:00.000Z',
+    }).params();
+
+    expect(params.Item).toMatchObject({
+      pk: 'USER#user-1',
+      sk: 'NOTIF#2026-12-01T12:00:00.000Z#notification-1',
+      type: 'like',
+      actorId: 'user-2',
+    });
+    expect(params.ConditionExpression).toContain('attribute_not_exists');
   });
 
   it('claims a slot with a conditional create', () => {

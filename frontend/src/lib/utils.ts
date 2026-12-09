@@ -49,6 +49,25 @@ export function formatTime(iso: string): string {
   }).format(value);
 }
 
+/** Compact age for inbox rows: "Just now", "7m", "3h", "2d", then a date. */
+export function formatRelativeTime(iso: string): string {
+  const value = new Date(iso);
+  const then = value.getTime();
+  if (Number.isNaN(then)) return '';
+
+  const seconds = Math.max(0, Math.floor((Date.now() - then) / 1000));
+  if (seconds < 45) return 'Just now';
+  if (seconds < 3600) return `${Math.max(1, Math.floor(seconds / 60))}m`;
+  if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h`;
+  if (seconds < 7 * 86_400) return `${Math.floor(seconds / 86_400)}d`;
+
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: env.appTimezone,
+  }).format(value);
+}
+
 export function initialsFromName(name: string | null | undefined): string {
   const source = name?.trim();
   if (!source) return '?';

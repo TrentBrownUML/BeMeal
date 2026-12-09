@@ -8,7 +8,10 @@ import type {
   FollowRequestList,
   FollowResponse,
   LikeResponse,
+  MarkNotificationsReadResponse,
   MealResponse,
+  NotificationList,
+  NotificationUnreadCount,
   ProfileSummary,
   ReportRequest,
   UpdateMealRequest,
@@ -82,6 +85,17 @@ export const api = {
     request<UserProfile>('/v1/me/avatar/complete', {
       method: 'POST',
       body: JSON.stringify({ key }),
+      token,
+    }),
+
+  notifications: (token: string, limit = 50) =>
+    request<NotificationList>(`/v1/notifications?limit=${limit}`, { token }),
+  notificationUnreadCount: (token: string) =>
+    request<NotificationUnreadCount>('/v1/notifications/unread-count', { token }),
+  markNotificationsRead: (token: string, through?: string) =>
+    request<MarkNotificationsReadResponse>('/v1/notifications/read', {
+      method: 'POST',
+      body: JSON.stringify(through ? { through } : {}),
       token,
     }),
 

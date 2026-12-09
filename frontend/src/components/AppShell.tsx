@@ -1,12 +1,14 @@
 import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Bell } from 'lucide-react';
 import { BottomNav } from './BottomNav';
 import { BrandWordmark } from './Brand';
-import { useMe } from '@/features/profile/useProfile';
-import { cn, initialsFromName } from '@/lib/utils';
+import { useNotificationUnreadCount } from '@/features/notifications/useNotifications';
+import { cn } from '@/lib/utils';
 
 export function AppShell() {
-  const me = useMe();
+  const unread = useNotificationUnreadCount().data?.count ?? 0;
   const { pathname } = useLocation();
+  const onNotifications = pathname.startsWith('/notifications');
   // A plate detail earns the room for photo + context side by side; every other
   // surface keeps the phone-width rail.
   const wide = pathname.startsWith('/plate/');
@@ -30,15 +32,22 @@ export function AppShell() {
             </Link>
 
             <Link
-              to="/me"
-              aria-label="Your profile"
-              className="grid size-11 place-items-center overflow-hidden rounded-full bg-accent text-base font-bold text-accent-foreground ring-1 ring-black/5 transition active:scale-95"
-            >
-              {me.data?.avatarUrl ? (
-                <img src={me.data.avatarUrl} alt="" className="size-full object-cover" />
-              ) : (
-                initialsFromName(me.data?.displayName)
+              to="/notifications"
+              aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+              aria-current={onNotifications ? 'page' : undefined}
+              className={cn(
+                'relative -mr-1 grid size-11 place-items-center rounded-full transition active:scale-95',
+                onNotifications
+                  ? 'bg-accent text-accent-foreground'
+                  : 'text-foreground/80 hover:bg-accent/60',
               )}
+            >
+              <Bell className="size-[1.4rem]" strokeWidth={1.9} />
+              {unread > 0 ? (
+                <span className="absolute right-1 top-1 grid h-[1.15rem] min-w-[1.15rem] place-items-center rounded-full bg-primary px-1 text-[0.6rem] font-bold leading-none text-primary-foreground ring-2 ring-background">
+                  {unread > 9 ? '9+' : unread}
+                </span>
+              ) : null}
             </Link>
           </div>
         </header>

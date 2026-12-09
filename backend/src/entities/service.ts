@@ -8,6 +8,7 @@ import { FollowEntity } from './follow';
 import { HandleEntity } from './handle';
 import { LikeEntity } from './like';
 import { MealEntity } from './meal';
+import { NotificationEntity } from './notification';
 import { ReportEntity } from './report';
 import { SavedRecipeEntity } from './saved-recipe';
 import { UserEntity } from './user';
@@ -32,6 +33,7 @@ export const Bemeal = new Service(
     DaySlot: DaySlotEntity,
     Meal: MealEntity,
     Like: LikeEntity,
+    Notification: NotificationEntity,
     SavedRecipe: SavedRecipeEntity,
   },
   { table: config.tableName, client: ddb },

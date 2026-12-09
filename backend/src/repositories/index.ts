@@ -4,6 +4,7 @@ export * from './feed-repository';
 export * from './follow-repository';
 export * from './like-repository';
 export * from './meal-repository';
+export * from './notification-repository';
 export * from './profile-repository';
 export * from './report-repository';
 export * from './upload-repository';

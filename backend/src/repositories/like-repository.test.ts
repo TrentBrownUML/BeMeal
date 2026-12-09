@@ -6,6 +6,7 @@ interface MockCommand {
   constructor: { name: string };
   input: {
     Key?: Record<string, string>;
+    Item?: Record<string, unknown>;
     IndexName?: string;
     TransactItems?: Array<{
       Put?: { Item?: Record<string, unknown>; ConditionExpression?: string };
@@ -82,6 +83,30 @@ describe('like repository', () => {
     expect(numberValues(items[1]?.Update ?? {})).toContain(1);
   });
 
+  it('notifies the plate owner when a new like is created', async () => {
+    let reads = 0;
+    const send = mockSend((command) => {
+      if (isTransaction(command)) return {};
+      reads += 1;
+      return { Item: mealItem({ likeCount: reads === 1 ? 0 : 1 }) };
+    });
+
+    await addLike('user-2', 'meal-1');
+
+    const notificationWrites = send.mock.calls
+      .map(([command]) => command as unknown as MockCommand)
+      .filter((command) => String(command.input.Item?.sk ?? '').startsWith('NOTIF#'));
+
+    expect(notificationWrites).toHaveLength(1);
+    expect(notificationWrites[0]?.input.Item).toMatchObject({
+      pk: 'USER#user-1',
+      type: 'like',
+      actorId: 'user-2',
+      mealId: 'meal-1',
+      mealSlot: 'lunch',
+    });
+  });
+
   it('treats a second like as a no-op rather than a second increment', async () => {
     let reads = 0;
     const send = mockSend((command) => {
@@ -98,6 +123,11 @@ describe('like repository', () => {
       likeCount: 1,
     });
     expect(send.mock.calls.filter(([c]) => isTransaction(c))).toHaveLength(1);
+    expect(
+      send.mock.calls.some(([c]) =>
+        String((c as unknown as MockCommand).input.Item?.sk ?? '').startsWith('NOTIF#'),
+      ),
+    ).toBe(false);
   });
 
   it('unlikes with a conditional delete and an atomic decrement', async () => {

@@ -23,6 +23,8 @@ export const UserEntity = new Entity(
       followerCount: { type: 'number', required: false, default: 0 },
       followingCount: { type: 'number', required: false, default: 0 },
       postCount: { type: 'number', required: false, default: 0 },
+      // Watermark for the inbox: everything at or before this instant is read.
+      notificationsReadAt: { type: 'string', required: false },
       createdAt: {
         type: 'string',
         required: true,

@@ -1,5 +1,6 @@
 import { Bemeal, LikeEntity } from '../entities';
 import { getMeal, getRequiredMeal } from './meal-repository';
+import { notify } from './notification-repository';
 
 /**
  * Positive-only signals. There is deliberately no remove/dislike counterpart:
@@ -23,7 +24,7 @@ const likeCountFor = async (mealId: string, fallback: number): Promise<number> =
 export async function addLike(userId: string, mealId: string): Promise<LikeState> {
   const meal = await getRequiredMeal(mealId);
 
-  await Bemeal.transaction
+  const result = await Bemeal.transaction
     .write(({ Like, Meal }) => [
       Like.create({ mealId, userId, mealDate: meal.mealDate }).commit(),
       Meal.update({ mealId }).add({ likeCount: 1 }).commit(),
@@ -31,7 +32,18 @@ export async function addLike(userId: string, mealId: string): Promise<LikeState
     .go();
 
   // A canceled write means the like already existed, which is the state asked
-  // for. The create condition is the only one in the transaction.
+  // for. The create condition is the only one in the transaction. Only a real
+  // new like notifies the owner, so a double tap does not ring the bell twice.
+  if (!result.canceled) {
+    await notify({
+      userId: meal.userId,
+      actorId: userId,
+      type: 'like',
+      mealId,
+      mealSlot: meal.slot,
+    });
+  }
+
   return {
     mealId,
     liked: true,
