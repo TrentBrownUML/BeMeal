@@ -825,7 +825,7 @@ export function PlateDetailPage() {
                       )}
                       aria-hidden
                     />
-                    {dishName ? `Looks like ${dishName.toLowerCase()}.` : 'Reading the plate'}
+                    {dishName ? dishName : 'Reading the plate'}
                   </p>
                 ) : null}
               </div>
