@@ -13,7 +13,11 @@ cd infra
 npx cdk bootstrap "aws://$CDK_DEFAULT_ACCOUNT/$AWS_REGION"
 ```
 
-## 2. First manual deploy
+## 2. Deploy the dev stack
+
+For a hosted dev demo, run [`./scripts/dev-demo.sh`](../scripts/dev-demo.sh) from the repo root after bootstrapping and installing dependencies (`npm ci`). It deploys `BeMeal-dev`, publishes the frontend, and prints the site URL and demo login.
+
+To deploy and build manually:
 
 ```bash
 npm run deploy          # from the repo root
@@ -21,7 +25,7 @@ npm run env:frontend
 npm run build
 ```
 
-`npm run deploy` runs `cdk deploy --outputs-file cdk-outputs.json`, which puts the stack in `infra/cdk-outputs.json`. `npm run env:frontend` then creates `frontend/.env.local`.
+`npm run deploy` writes the stack outputs to `infra/cdk-outputs.json`. `npm run env:frontend` then creates `frontend/.env.local`. To put the frontend online, follow the [manual publishing steps](#4-manual-publish-of-the-spa).
 
 ### Dev demo data
 
