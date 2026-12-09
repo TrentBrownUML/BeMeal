@@ -1,4 +1,4 @@
-import { DEFAULT_APP_TIMEZONE } from '@bemeal/shared';
+import { DEFAULT_APP_TIMEZONE, IMAGE_PREFIX } from '@bemeal/shared';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import * as cdk from 'aws-cdk-lib';
@@ -277,6 +277,7 @@ export class BeMealStack extends cdk.Stack {
     table.grantReadWriteData(apiFunction);
     imagesBucket.grantPut(apiFunction);
     imagesBucket.grantRead(apiFunction);
+    imagesBucket.grantDelete(apiFunction, `${IMAGE_PREFIX}/*`);
 
     const jwtAuthorizer = new HttpJwtAuthorizer(
       'CognitoAuthorizer',

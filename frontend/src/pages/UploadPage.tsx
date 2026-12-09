@@ -233,7 +233,7 @@ export function UploadPage() {
 
           {allTaken ? (
             <div className="px-5 pt-2">
-              <div className="animate-fade-up rounded-[1.9rem] border border-border/60 bg-gradient-to-b from-emerald-500/10 to-card p-6 text-center shadow-soft">
+              <div className="animate-fade-up rounded-[1.9rem] border border-border/60 bg-linear-to-b from-emerald-500/10 to-card p-6 text-center shadow-soft">
                 <div className="mx-auto grid size-20 place-items-center rounded-full bg-emerald-600/10 text-emerald-700">
                   <CheckCircle2 className="size-9" />
                 </div>
@@ -259,7 +259,7 @@ export function UploadPage() {
                   tapHaptic(10);
                   cameraInput.current?.click();
                 }}
-                className="group relative block w-full overflow-hidden rounded-[2rem] border border-primary/20 bg-gradient-to-b from-accent/80 via-card to-card px-6 pb-6 pt-7 text-center shadow-soft transition active:scale-[0.99]"
+                className="group relative block w-full overflow-hidden rounded-4xl border border-primary/20 bg-linear-to-b from-accent/80 via-card to-card px-6 pb-6 pt-7 text-center shadow-soft transition active:scale-[0.99]"
               >
                 <span
                   aria-hidden
@@ -303,15 +303,14 @@ export function UploadPage() {
           )}
         </>
       ) : (
-        <>
-          <div className="px-4 pt-3">
-            <div className="relative overflow-hidden rounded-[2rem] bg-neutral-900 shadow-lift">
+        <div className="px-4 pt-3">
+            <div className="relative overflow-hidden rounded-4xl bg-neutral-900 shadow-lift">
               <img
                 src={previewUrl ?? undefined}
                 alt="Selected meal"
-                className="h-[34dvh] min-h-52 max-h-[26rem] w-full object-cover"
+                className="h-[34dvh] min-h-52 max-h-104 w-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-transparent" />
+              <div className="absolute inset-0 bg-linear-to-b from-black/35 via-transparent to-transparent" />
               <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3">
                 <button
                   type="button"
@@ -432,11 +431,6 @@ export function UploadPage() {
                   onChange={(event) => setCaption(event.target.value)}
                   className="mt-2"
                 />
-                {pendingMeal ? (
-                  <p className="mt-1.5 text-xs text-muted-foreground">
-                    Your plate is reserved. Tap post again to finish the upload.
-                  </p>
-                ) : null}
               </div>
 
               {error ? (
@@ -475,7 +469,6 @@ export function UploadPage() {
               ) : null}
             </div>
           </div>
-        </>
       )}
     </div>
   );
