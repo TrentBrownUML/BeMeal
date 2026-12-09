@@ -38,6 +38,7 @@ import { useToast } from '@/components/ui/toast';
 import { SlotIcon } from '@/components/SlotIcon';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useLikeMeal } from '@/features/feed/useLikeMeal';
+import { PlateComments } from '@/features/meal/PlateComments';
 import { useDeleteMeal, useMeal, useUpdateMeal } from '@/features/meal/useMeal';
 import { useMe } from '@/features/profile/useProfile';
 import { useReport } from '@/features/social/useSocial';
@@ -635,7 +636,12 @@ export function PlateDetailPage() {
           ) : (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button ref={reportTriggerRef} variant="ghost" size="icon" aria-label="More options">
+                <Button
+                  ref={reportTriggerRef}
+                  variant="ghost"
+                  size="icon"
+                  aria-label="More options"
+                >
                   <MoreHorizontal className="size-5" />
                 </Button>
               </DropdownMenuTrigger>
@@ -654,7 +660,7 @@ export function PlateDetailPage() {
       </div>
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1.18fr)_minmax(0,0.82fr)] lg:items-stretch lg:gap-10 lg:px-8">
-        <article className="mx-4 mt-2 overflow-hidden rounded-[1.85rem] bg-neutral-900 shadow-lift ring-1 ring-black/5 lg:mx-0 lg:mt-0">
+        <article className="mx-4 mt-2 overflow-hidden rounded-[1.85rem] bg-neutral-900 shadow-lift ring-1 ring-black/5 lg:mx-0 lg:mt-0 lg:self-start">
           <div
             className={cn(
               'relative aspect-[4/5] w-full md:aspect-[4/3] lg:aspect-[6/7] lg:max-h-none',
@@ -836,7 +842,14 @@ export function PlateDetailPage() {
             ) : null}
           </div>
 
-          <div className="mt-12 px-4 lg:mt-0 lg:px-0 lg:pt-8">
+          <PlateComments
+            key={meal.mealId}
+            mealId={meal.mealId}
+            viewerId={user?.userId}
+            ownerId={meal.userId}
+          />
+
+          <div className="mt-8 px-4 lg:px-0">
             <Button asChild variant="ghost" className="w-full justify-center text-muted-foreground">
               <Link to="/">
                 <House className="size-4" />

@@ -1,6 +1,15 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Camera, Heart, LockKeyhole, Maximize2, RefreshCw, Sparkles, Utensils } from 'lucide-react';
+import {
+  Camera,
+  Heart,
+  LockKeyhole,
+  Maximize2,
+  MessageCircle,
+  RefreshCw,
+  Sparkles,
+  Utensils,
+} from 'lucide-react';
 import { MEAL_SLOTS, MEAL_SLOT_LABELS, type FeedMeal, type Meal } from '@bemeal/shared';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -158,26 +167,37 @@ function MealCard({
               </span>
             </Link>
 
-            <button
-              type="button"
-              aria-pressed={meal.likedByMe}
-              aria-label={
-                meal.likedByMe
-                  ? `Remove like, ${meal.likeCount} likes`
-                  : `Like this plate, ${meal.likeCount} likes`
-              }
-              disabled={likePending}
-              onClick={() => onToggleLike(meal.mealId, !meal.likedByMe)}
-              className="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-black/25 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition active:scale-95 disabled:opacity-60"
-            >
-              <Heart
-                className={cn(
-                  'size-4 transition-colors',
-                  meal.likedByMe && 'fill-current text-rose-400',
-                )}
-              />
-              <span className="tabular-nums">{meal.likeCount}</span>
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Link
+                to={`/plate/${meal.mealId}#comments`}
+                aria-label={
+                  mine ? 'Comments on your plate' : `Comments on ${author.displayName}’s plate`
+                }
+                className="pointer-events-auto inline-flex size-11 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80 active:scale-95"
+              >
+                <MessageCircle className="size-4" aria-hidden />
+              </Link>
+              <button
+                type="button"
+                aria-pressed={meal.likedByMe}
+                aria-label={
+                  meal.likedByMe
+                    ? `Remove like, ${meal.likeCount} likes`
+                    : `Like this plate, ${meal.likeCount} likes`
+                }
+                disabled={likePending}
+                onClick={() => onToggleLike(meal.mealId, !meal.likedByMe)}
+                className="pointer-events-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-black/60 px-3 text-xs font-semibold text-white transition hover:bg-black/80 active:scale-95 disabled:opacity-60"
+              >
+                <Heart
+                  className={cn(
+                    'size-4 transition-colors',
+                    meal.likedByMe && 'fill-current text-rose-400',
+                  )}
+                />
+                <span className="tabular-nums">{meal.likeCount}</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

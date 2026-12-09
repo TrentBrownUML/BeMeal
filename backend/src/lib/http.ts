@@ -41,7 +41,7 @@ export function withCors(
 ): APIGatewayProxyStructuredResultV2 {
   const headers: Record<string, string | number | boolean> = { ...(response.headers ?? {}) };
   headers['access-control-allow-headers'] = 'authorization,content-type';
-  headers['access-control-allow-methods'] = 'GET,POST,PUT,DELETE,OPTIONS';
+  headers['access-control-allow-methods'] = 'GET,POST,PUT,PATCH,DELETE,OPTIONS';
   if (requestOrigin && config.allowedOrigins.includes(requestOrigin)) {
     headers['access-control-allow-origin'] = requestOrigin;
     headers.vary = 'origin';

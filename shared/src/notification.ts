@@ -3,10 +3,9 @@ import { isoDateTimeSchema, mealSlotSchema } from './meal';
 import { profileSummarySchema } from './profile';
 
 /**
- * Things that can land in someone's inbox. Comments and reminders will join
- * this list once those features exist; the delivery path is the same.
+ * Things that can land in someone's inbox.
  */
-export const NOTIFICATION_TYPES = ['like', 'follow', 'follow_request'] as const;
+export const NOTIFICATION_TYPES = ['like', 'follow', 'follow_request', 'comment'] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 /**

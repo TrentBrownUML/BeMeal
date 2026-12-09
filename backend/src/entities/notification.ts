@@ -20,7 +20,7 @@ export const NotificationEntity = new Entity(
       notificationId: { type: 'string', required: true },
       type: { type: [...NOTIFICATION_TYPES], required: true },
       actorId: { type: 'string', required: true },
-      // Present for likes so the row can link back to the plate.
+      // Present for plate activity so the row can link back to the plate.
       mealId: { type: 'string', required: false },
       mealSlot: { type: [...MEAL_SLOTS], required: false },
       createdAt: {

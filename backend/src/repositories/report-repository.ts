@@ -7,14 +7,14 @@ export async function createReport(input: {
   targetType: ReportTarget;
   targetId: string;
   reason: string;
+  mealId?: string;
+  commentText?: string;
+  commentAuthorId?: string;
 }): Promise<{ reportId: string }> {
   const reportId = randomUUID();
   await ReportEntity.create({
     reportId,
-    reporterId: input.reporterId,
-    targetType: input.targetType,
-    targetId: input.targetId,
-    reason: input.reason,
+    ...input,
     status: 'open',
   }).go();
   return { reportId };

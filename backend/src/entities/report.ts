@@ -2,7 +2,7 @@ import { Entity } from 'electrodb';
 import { config } from '../lib/config';
 import { ddb } from '../lib/dynamo';
 
-export const REPORT_TARGETS = ['meal', 'user'] as const;
+export const REPORT_TARGETS = ['meal', 'user', 'comment'] as const;
 export type ReportTarget = (typeof REPORT_TARGETS)[number];
 
 /**
@@ -19,6 +19,9 @@ export const ReportEntity = new Entity(
       reporterId: { type: 'string', required: true },
       targetType: { type: REPORT_TARGETS, required: true },
       targetId: { type: 'string', required: true },
+      mealId: { type: 'string' },
+      commentText: { type: 'string' },
+      commentAuthorId: { type: 'string' },
       reason: { type: 'string', required: true },
       status: { type: 'string', required: true, default: 'open' },
       createdAt: {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, Heart, RefreshCw, UserPlus, Users } from 'lucide-react';
+import { Bell, Heart, MessageCircle, RefreshCw, UserPlus, Users } from 'lucide-react';
 import { MEAL_SLOT_LABELS, type NotificationItem } from '@bemeal/shared';
 import { PageHeader } from '@/components/PageHeader';
 import { ProfileAvatar } from '@/components/ProfileHeader';
@@ -13,23 +13,29 @@ import { cn, formatRelativeTime } from '@/lib/utils';
 
 const typeMeta = {
   like: { Icon: Heart, tone: 'bg-rose-100 text-rose-600' },
+  comment: { Icon: MessageCircle, tone: 'bg-accent text-accent-foreground' },
   follow: { Icon: Users, tone: 'bg-accent text-accent-foreground' },
   follow_request: { Icon: UserPlus, tone: 'bg-primary text-primary-foreground' },
 } as const;
 
 function targetFor(item: NotificationItem): string {
   if (item.type === 'like') return item.mealId ? `/plate/${item.mealId}` : '/';
+  if (item.type === 'comment') return item.mealId ? `/plate/${item.mealId}#comments` : '/';
   if (item.type === 'follow') return `/u/${item.actor.handle}`;
   // Private-account requests are acted on from the profile page.
   return '/me';
 }
 
 function Message({ item }: { item: NotificationItem }) {
-  if (item.type === 'like') {
+  if (item.type === 'like' || item.type === 'comment') {
     const plate = item.mealSlot
       ? `${MEAL_SLOT_LABELS[item.mealSlot].toLowerCase()} plate`
       : 'plate';
-    return <>liked your {plate}</>;
+    return (
+      <>
+        {item.type === 'like' ? 'liked' : 'commented on'} your {plate}
+      </>
+    );
   }
   if (item.type === 'follow') return <>started following you</>;
   return <>asked to follow you</>;
@@ -152,7 +158,7 @@ export function NotificationsPage() {
       <PageHeader
         eyebrow="Your table"
         title="Notifications"
-        description="Likes, follows, and requests from the people around your table."
+        description="Comments, likes, and follows from the people around your table."
       />
 
       {notifications.isPending ? <NotificationsSkeleton /> : null}
@@ -194,7 +200,7 @@ export function NotificationsPage() {
             </div>
             <p className="mt-4 font-display text-xl">All quiet at the table</p>
             <p className="mx-auto mt-1 max-w-[28ch] text-pretty text-xs leading-relaxed text-muted-foreground">
-              When someone likes your plate or follows you, it lands here.
+              When someone comments on your plate, likes it, or follows you, it lands here.
             </p>
             <Button asChild variant="secondary" size="sm" className="mt-4">
               <Link to="/">Back to today’s table</Link>

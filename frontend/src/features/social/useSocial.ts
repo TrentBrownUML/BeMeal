@@ -63,7 +63,10 @@ export function useBlock() {
       const token = await tokenOrThrow(getIdToken);
       return blocked ? api.block(token, handle) : api.unblock(token, handle);
     },
-    onSuccess: (_data, variables) => invalidateSocial(queryClient, variables.handle),
+    onSuccess: (_data, variables) => {
+      invalidateSocial(queryClient, variables.handle);
+      void queryClient.invalidateQueries({ queryKey: ['plate-comments'] });
+    },
   });
 }
 

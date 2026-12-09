@@ -1,6 +1,13 @@
 import type { RouteHandler } from '../../lib/types';
 import { avatarCompleteRoute, avatarUploadRoute } from './avatar';
 import { blockRoute, blockedListRoute, unblockRoute } from './block';
+import {
+  createCommentRoute,
+  deleteCommentRoute,
+  editCommentRoute,
+  listCommentsRoute,
+  reportCommentRoute,
+} from './comments';
 import { completeMealRoute } from './complete-meal';
 import { createMealRoute } from './create-meal';
 import { friendsFeedRoute, popularFeedRoute } from './feed';
@@ -60,4 +67,9 @@ export const routes: Record<string, RouteHandler> = {
   'POST /v1/meals/{mealId}/complete': completeMealRoute,
   'POST /v1/meals/{mealId}/like': likeMealRoute,
   'DELETE /v1/meals/{mealId}/like': unlikeMealRoute,
+  'GET /v1/meals/{mealId}/comments': listCommentsRoute,
+  'POST /v1/meals/{mealId}/comments': createCommentRoute,
+  'PATCH /v1/meals/{mealId}/comments/{commentId}': editCommentRoute,
+  'DELETE /v1/meals/{mealId}/comments/{commentId}': deleteCommentRoute,
+  'POST /v1/meals/{mealId}/comments/{commentId}/report': reportCommentRoute,
 };

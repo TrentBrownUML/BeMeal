@@ -47,6 +47,7 @@ export const MealEntity = new Entity(
       likeCount: { type: 'number', required: false, default: 0 },
       // Who may see the plate. Older items default to public.
       audience: { type: MEAL_AUDIENCES, required: false, default: 'public' },
+      deleting: { type: 'boolean', required: false },
     },
     indexes: {
       primary: {

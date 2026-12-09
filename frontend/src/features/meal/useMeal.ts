@@ -5,6 +5,7 @@ import { feedQueryKey } from '@/features/feed/useFeed';
 import { meQueryKey } from '@/features/profile/useProfile';
 import { api } from '@/lib/api';
 import { tokenOrThrow } from '@/lib/auth-token';
+import { commentsQueryKey } from './useComments';
 
 export const mealQueryKey = (mealId: string) => ['meal', mealId] as const;
 
@@ -46,6 +47,7 @@ export function useDeleteMeal(mealId: string) {
     mutationFn: async () => api.deleteMeal(await tokenOrThrow(getIdToken), mealId),
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: mealQueryKey(mealId) });
+      queryClient.removeQueries({ queryKey: commentsQueryKey(mealId) });
       void queryClient.invalidateQueries({ queryKey: feedQueryKey });
       void queryClient.invalidateQueries({ queryKey: ['user'] });
       void queryClient.invalidateQueries({ queryKey: meQueryKey });

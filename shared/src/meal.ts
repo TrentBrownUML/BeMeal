@@ -42,6 +42,7 @@ export const mealSchema = z.object({
   likeCount: z.number().int().nonnegative().default(0),
   // Who may see the plate. Defaulted to public so pre-privacy meals stay visible.
   audience: z.enum(MEAL_AUDIENCES).default('public'),
+  deleting: z.boolean().optional(),
 });
 export type Meal = z.infer<typeof mealSchema>;
 
@@ -49,7 +50,7 @@ export type Meal = z.infer<typeof mealSchema>;
  * A meal as one caller sees it in the feed. `likedByMe` is requester-specific and
  * therefore never stored on the meal itself.
  */
-export const feedMealSchema = mealSchema.omit({ imageKey: true }).extend({
+export const feedMealSchema = mealSchema.omit({ imageKey: true, deleting: true }).extend({
   likedByMe: z.boolean(),
   // Short-lived, server-signed URL. Clients never build image URLs.
   imageUrl: z.string(),

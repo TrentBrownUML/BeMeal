@@ -1,4 +1,5 @@
 export { BlockEntity } from './block';
+export { CommentEntity } from './comment';
 export { DayEntity } from './day';
 export { DaySlotEntity } from './day-slot';
 export { FollowEntity } from './follow';

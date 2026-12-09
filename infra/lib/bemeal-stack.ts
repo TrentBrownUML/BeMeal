@@ -336,6 +336,18 @@ export class BeMealStack extends cdk.Stack {
         path: '/v1/meals/{mealId}/like',
         methods: [apigwv2.HttpMethod.POST, apigwv2.HttpMethod.DELETE],
       },
+      {
+        path: '/v1/meals/{mealId}/comments',
+        methods: [apigwv2.HttpMethod.GET, apigwv2.HttpMethod.POST],
+      },
+      {
+        path: '/v1/meals/{mealId}/comments/{commentId}',
+        methods: [apigwv2.HttpMethod.PATCH, apigwv2.HttpMethod.DELETE],
+      },
+      {
+        path: '/v1/meals/{mealId}/comments/{commentId}/report',
+        methods: [apigwv2.HttpMethod.POST],
+      },
     ];
 
     for (const route of protectedRoutes) {

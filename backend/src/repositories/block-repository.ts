@@ -8,7 +8,10 @@ export interface BlockSets {
 
 /** One query on the viewer's partition yields both directions. */
 export async function getBlockSets(userId: string): Promise<BlockSets> {
-  const { data } = await BlockEntity.query.primary({ ownerId: userId }).go({ pages: 'all' });
+  const { data } = await BlockEntity.query.primary({ ownerId: userId }).go({
+    pages: 'all',
+    consistent: true,
+  });
   return {
     blockedByMe: new Set(data.filter((edge) => edge.kind === 'BLOCK').map((edge) => edge.targetId)),
     blockingMe: new Set(

@@ -6,7 +6,7 @@ import type {
   UserMealsResponse,
 } from '@bemeal/shared';
 import { signedImageUrls } from '../lib/signed-url';
-import { getBlockSets } from './block-repository';
+import { getBlockSets, type BlockSets } from './block-repository';
 import { FeedLockedError } from './errors';
 import { listFollowingIds } from './follow-repository';
 import { likedMealIdsFor } from './like-repository';
@@ -76,7 +76,7 @@ async function presentMeals(
       avatarUrl: (avatarKey && avatarUrls.get(avatarKey)) || null,
     };
 
-    const { imageKey: _imageKey, ...presented } = meal;
+    const { imageKey: _imageKey, deleting: _deleting, ...presented } = meal;
     return {
       ...presented,
       likedByMe: liked.has(meal.mealId),
@@ -157,11 +157,17 @@ export async function getPopularFeed(userId: string, mealDate: string): Promise<
 }
 
 /** True when this viewer is allowed to see the plate. Used by writes such as likes. */
-export async function canViewMealForUser(viewerId: string, meal: Meal): Promise<boolean> {
+export async function canViewMealForUser(
+  viewerId: string,
+  meal: Meal,
+  blockSets?: BlockSets,
+): Promise<boolean> {
+  if (viewerId === meal.userId) return true;
+
   const [authors, following, blocks] = await Promise.all([
     listProfiles([meal.userId]),
     listFollowingIds(viewerId),
-    getBlockSets(viewerId),
+    blockSets ?? getBlockSets(viewerId),
   ]);
   const author = authors.get(meal.userId) ?? fallbackProfile(meal.userId);
   return canViewMeal(meal, author, {

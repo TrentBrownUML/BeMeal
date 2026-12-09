@@ -1,6 +1,7 @@
 import type {
   AvatarUploadResponse,
   BlockResponse,
+  CommentsResponse,
   CreateMealRequest,
   CreateMealResponse,
   FeedResponse,
@@ -18,6 +19,7 @@ import type {
   UpdateProfileRequest,
   UserProfile,
   UserMealsResponse,
+  WriteCommentRequest,
 } from '@bemeal/shared';
 import { env } from './env';
 
@@ -69,6 +71,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 }
 
 const handlePath = (handle: string) => encodeURIComponent(handle);
+const commentsPath = (mealId: string) => `/v1/meals/${encodeURIComponent(mealId)}/comments`;
+const commentPath = (mealId: string, commentId: string) =>
+  `${commentsPath(mealId)}/${encodeURIComponent(commentId)}`;
 
 export const api = {
   health: () => request<{ ok: boolean; version: string; time: string }>('/health'),
@@ -185,6 +190,31 @@ export const api = {
   unlikeMeal: (token: string, mealId: string) =>
     request<LikeResponse>(`/v1/meals/${encodeURIComponent(mealId)}/like`, {
       method: 'DELETE',
+      token,
+    }),
+  comments: (token: string, mealId: string, cursor: string | null, signal: AbortSignal) =>
+    request<CommentsResponse>(
+      `${commentsPath(mealId)}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
+      { token, signal },
+    ),
+  createComment: (token: string, mealId: string, body: WriteCommentRequest) =>
+    request<{ commentId: string }>(commentsPath(mealId), {
+      method: 'POST',
+      body: JSON.stringify(body),
+      token,
+    }),
+  editComment: (token: string, mealId: string, commentId: string, body: WriteCommentRequest) =>
+    request<void>(commentPath(mealId, commentId), {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+      token,
+    }),
+  deleteComment: (token: string, mealId: string, commentId: string) =>
+    request<void>(commentPath(mealId, commentId), { method: 'DELETE', token }),
+  reportComment: (token: string, mealId: string, commentId: string, reason: string) =>
+    request<{ reportId: string }>(`${commentPath(mealId, commentId)}/report`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
       token,
     }),
 };

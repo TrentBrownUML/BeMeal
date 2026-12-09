@@ -10,6 +10,7 @@ import {
 import { Bemeal, DayEntity, LikeEntity, MealEntity } from '../entities';
 import { isConditionalCheckFailure } from '../lib/conditional';
 import { mealImageKey } from '../lib/images';
+import { deleteMealComments } from './comment-repository';
 import { deleteImage } from './upload-repository';
 import { MealNotFoundError, SlotTakenError } from './errors';
 
@@ -185,18 +186,28 @@ export async function updateMeal(
   return getRequiredMeal(mealId);
 }
 
-/** Deletes the plate, its likes, and the stored image. */
+/** Deletes the plate, its comments and likes, and the stored image. */
 export async function deleteMeal(mealId: string): Promise<void> {
   const meal = await getRequiredMeal(mealId);
+  // Close the thread before draining it. If cleanup fails, the owner can retry
+  // against the same meal and finish deleting the comments that remain.
+  try {
+    await MealEntity.patch({ mealId }).set({ deleting: true }).go();
+  } catch (error) {
+    if (isConditionalCheckFailure(error)) throw new MealNotFoundError(mealId);
+    throw error;
+  }
+  await deleteMealComments(mealId);
+
   const { data: likes } = await LikeEntity.query.primary({ mealId }).go({ pages: 'all' });
 
   if (likes.length > 0) {
     await LikeEntity.delete(likes.map((like) => ({ mealId, userId: like.userId }))).go();
   }
 
-  await Bemeal.transaction
+  const result = await Bemeal.transaction
     .write(({ Meal, DaySlot, User }) => [
-      Meal.delete({ mealId }).commit(),
+      Meal.remove({ mealId }).commit(),
       // Free the slot so the author can post it again today.
       DaySlot.delete({
         userId: meal.userId,
@@ -207,5 +218,9 @@ export async function deleteMeal(mealId: string): Promise<void> {
     ])
     .go();
 
+  if (result.canceled) {
+    if (result.data[0]?.code === 'ConditionalCheckFailed') throw new MealNotFoundError(mealId);
+    throw new Error('Plate deletion transaction was canceled.');
+  }
   await deleteImage(meal.imageKey);
 }
