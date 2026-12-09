@@ -16,6 +16,7 @@ import * as sqs from 'aws-cdk-lib/aws-sqs';
 import type { Construct } from 'constructs';
 import path from 'path';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
+import { addDevDemo } from './dev-demo';
 
 export interface BeMealStackProps extends cdk.StackProps {
   envName: string;
@@ -177,6 +178,10 @@ export class BeMealStack extends cdk.Stack {
       refreshTokenValidity: cdk.Duration.days(30),
       preventUserExistenceErrors: true,
     });
+
+    if (props.envName === 'dev') {
+      addDevDemo(this, { table, imagesBucket, userPool, appTimezone });
+    }
 
     // analysis pipeline
     const analysisDlq = new sqs.Queue(this, 'AnalysisDlq', {

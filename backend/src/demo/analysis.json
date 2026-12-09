@@ -1,0 +1,149 @@
+[
+  {
+    "dishName": "blueberry pancakes",
+    "cuisine": null,
+    "mealSlotGuess": "breakfast",
+    "caloriesEstimate": 450,
+    "tags": ["stack", "syrup", "berries", "butter", "plate", "fork", "wooden table", "bottles"],
+    "suggestion": "pair with a cup of coffee or tea",
+    "confidence": 0.85,
+    "model": "amazon.nova-lite-v1:0"
+  },
+  {
+    "dishName": "avocado toast with eggs",
+    "cuisine": "western",
+    "mealSlotGuess": "breakfast",
+    "caloriesEstimate": 450,
+    "tags": ["avocado", "eggs", "toast", "coffee", "healthy", "simple", "balanced", "nutritious"],
+    "suggestion": "consider adding a side salad for extra fiber",
+    "confidence": 0.85,
+    "model": "amazon.nova-lite-v1:0"
+  },
+  {
+    "dishName": "berry granola bowl",
+    "cuisine": "western",
+    "mealSlotGuess": "breakfast",
+    "caloriesEstimate": 450,
+    "tags": ["berries", "yogurt", "granola", "fruit", "healthy", "sweet", "creamy", "crunchy"],
+    "suggestion": "add a drizzle of honey for extra sweetness",
+    "confidence": 0.85,
+    "model": "amazon.nova-lite-v1:0"
+  },
+  {
+    "dishName": "sushi bowl",
+    "cuisine": "japanese",
+    "mealSlotGuess": "lunch",
+    "caloriesEstimate": 450,
+    "tags": ["salmon", "rice", "cucumber", "seaweed", "edamame", "healthy"],
+    "suggestion": "add a dipping sauce for extra flavor",
+    "confidence": 0.85,
+    "model": "amazon.nova-lite-v1:0"
+  },
+  {
+    "dishName": "chicken wrap",
+    "cuisine": "american",
+    "mealSlotGuess": "lunch",
+    "caloriesEstimate": 500,
+    "tags": ["wrap", "chicken", "lettuce", "bread", "lunch", "fast food", "paper", "table"],
+    "suggestion": "pair with a side salad for a balanced meal",
+    "confidence": 0.85,
+    "model": "amazon.nova-lite-v1:0"
+  },
+  {
+    "dishName": "soba noodle salad",
+    "cuisine": "japanese",
+    "mealSlotGuess": "lunch",
+    "caloriesEstimate": 350,
+    "tags": ["vegetarian", "noodles", "sesame", "carrots", "tofu", "scallions", "asian", "light"],
+    "suggestion": "add a protein source like grilled chicken or shrimp for a more balanced meal",
+    "confidence": 0.85,
+    "model": "amazon.nova-lite-v1:0"
+  },
+  {
+    "dishName": "pepperoni pizza",
+    "cuisine": "italian",
+    "mealSlotGuess": "dinner",
+    "caloriesEstimate": 2500,
+    "tags": [
+      "pepperoni",
+      "cheese",
+      "crust",
+      "tomato sauce",
+      "italian",
+      "pizza",
+      "dinner",
+      "sliced"
+    ],
+    "suggestion": "enjoy with a side salad for a balanced meal",
+    "confidence": 0.95,
+    "model": "amazon.nova-lite-v1:0"
+  },
+  {
+    "dishName": "cauliflower tacos",
+    "cuisine": "mexican",
+    "mealSlotGuess": "dinner",
+    "caloriesEstimate": 350,
+    "tags": ["vegetarian", "gluten-free", "vegan", "low-calorie", "healthy", "quick"],
+    "suggestion": "Pair with a side of fresh salsa for added flavor",
+    "confidence": 0.85,
+    "model": "amazon.nova-lite-v1:0"
+  },
+  {
+    "dishName": "mushroom penne",
+    "cuisine": "italian",
+    "mealSlotGuess": "dinner",
+    "caloriesEstimate": 650,
+    "tags": [
+      "pasta",
+      "mushrooms",
+      "parmesan",
+      "italian",
+      "vegetarian",
+      "comfort food",
+      "creamy",
+      "garlic"
+    ],
+    "suggestion": "pair with a light white wine for a balanced meal",
+    "confidence": 0.85,
+    "model": "amazon.nova-lite-v1:0"
+  },
+  {
+    "dishName": "breakfast burrito",
+    "cuisine": "mexican",
+    "mealSlotGuess": "breakfast",
+    "caloriesEstimate": 450,
+    "tags": ["burrito", "eggs", "beans", "tortilla", "sauce"],
+    "suggestion": "pair with a fresh fruit salad for added nutrition",
+    "confidence": 0.85,
+    "model": "amazon.nova-lite-v1:0"
+  },
+  {
+    "dishName": "quinoa bowl",
+    "cuisine": "mediterranean",
+    "mealSlotGuess": "lunch",
+    "caloriesEstimate": 450,
+    "tags": [
+      "vegan",
+      "gluten-free",
+      "plant-based",
+      "healthy",
+      "fresh",
+      "balanced",
+      "mediterranean",
+      "bowl"
+    ],
+    "suggestion": "add a drizzle of olive oil for extra flavor",
+    "confidence": 0.85,
+    "model": "amazon.nova-lite-v1:0"
+  },
+  {
+    "dishName": "bulgogi",
+    "cuisine": "korean",
+    "mealSlotGuess": "dinner",
+    "caloriesEstimate": 750,
+    "tags": ["beef", "rice", "kimchi", "sesame", "scallions", "asian", "marinated", "spicy"],
+    "suggestion": "pair with a light kimchi soup for a complete meal",
+    "confidence": 0.85,
+    "model": "amazon.nova-lite-v1:0"
+  }
+]

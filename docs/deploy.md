@@ -23,6 +23,21 @@ npm run build
 
 `npm run deploy` runs `cdk deploy --outputs-file cdk-outputs.json`, which puts the stack in `infra/cdk-outputs.json`. `npm run env:frontend` then creates `frontend/.env.local`.
 
+### Dev demo data
+
+CDK seeds the `dev` stack automatically, including fictional profiles, recent meal photos with
+real analysis results, likes, and follows. Sign in as `table-demo@example.com` to see the Friends
+and Popular feeds without having to post first. Retrieve the generated password from Secrets
+Manager with AWS credentials that have access to the demo secret:
+
+```bash
+SECRET=$(node -p "require('./infra/cdk-outputs.json')['BeMeal-dev'].DemoCredentialsSecretArn")
+aws secretsmanager get-secret-value --secret-id "$SECRET" --query SecretString --output text
+```
+
+Deploy again on a new day to refresh the demo feeds. After `cdk destroy`, the next dev deploy
+recreates the data and generates a new password. Other environments do not get demo data.
+
 ## 3. GitHub Actions (IAM access key)
 
 ### 3a. Create the deploy user
@@ -72,7 +87,7 @@ Then create an Environment named `dev` (Settings -> Environments).
 ## 4. Manual publish of the SPA
 
 ```bash
-npm run env:frontend -- --out .env.production
+npm run env:frontend -- --out frontend/.env.production
 npm run build
 BUCKET=$(node -e "const o=require('./infra/cdk-outputs.json');process.stdout.write(Object.values(o)[0].SiteBucketName)")
 DISTRIBUTION=$(node -e "const o=require('./infra/cdk-outputs.json');process.stdout.write(Object.values(o)[0].DistributionId)")
