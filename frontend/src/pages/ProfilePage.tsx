@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Camera, Download, LogOut, Pencil, Sparkles, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
-import { ProfileHeader, ProfileAvatar } from '@/components/ProfileHeader';
+import { ProfileAvatar, ProfileHeader, ProfileHeaderSkeleton } from '@/components/ProfileHeader';
 import { ProfilePlates } from '@/components/ProfilePlates';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useMe, useUserMeals } from '@/features/profile/useProfile';
@@ -13,13 +13,15 @@ import { cn } from '@/lib/utils';
 
 function ProfileSkeleton() {
   return (
-    <div className="px-4 pt-6" aria-busy="true" aria-label="Loading your profile">
-      <div className="skeleton h-[13.5rem] w-full rounded-[1.9rem]" />
-      <div className="skeleton mt-4 h-5 w-32 rounded-full" />
-      <div className="mt-3 grid grid-cols-3 gap-1.5">
-        {Array.from({ length: 6 }).map((_, index) => (
-          <div key={index} className="skeleton aspect-square rounded-xl" />
-        ))}
+    <div className="space-y-5 pt-6" aria-busy="true" aria-label="Loading your profile">
+      <ProfileHeaderSkeleton />
+      <div className="mx-4">
+        <div className="skeleton h-5 w-32 rounded-full" />
+        <div className="mt-3 grid grid-cols-3 gap-1.5">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div key={index} className="skeleton aspect-square rounded-xl" />
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -76,9 +78,13 @@ export function ProfilePage() {
       <ProfileHeader
         profile={profile}
         actions={
-          <Button asChild variant="secondary" size="sm">
+          <Button
+            asChild
+            variant="outline"
+            className="gap-1.5 rounded-[7px] border-primary/25 bg-primary/5 px-3 text-[0.8125rem] text-[#843921] hover:bg-primary/10 hover:text-[#843921]"
+          >
             <Link to="/settings">
-              <Pencil className="size-4" />
+              <Pencil className="size-4" strokeWidth={1.7} />
               Edit profile
             </Link>
           </Button>

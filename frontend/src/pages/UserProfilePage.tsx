@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
-import { ProfileHeader } from '@/components/ProfileHeader';
+import { ProfileHeader, ProfileHeaderSkeleton } from '@/components/ProfileHeader';
 import { ProfilePlates } from '@/components/ProfilePlates';
 import { useUserMeals, useUserProfile } from '@/features/profile/useProfile';
 import { useBlock, useFollow, useReport } from '@/features/social/useSocial';
@@ -39,10 +39,10 @@ export function UserProfilePage() {
 
   if (profile.isPending) {
     return (
-      <div className="px-4 pt-6" aria-busy="true" aria-label="Loading profile">
-        <div className="skeleton h-[13.5rem] w-full rounded-[1.9rem]" />
-        <div className="mt-3 grid grid-cols-3 gap-1.5">
-          {Array.from({ length: 6 }).map((_, index) => (
+      <div className="space-y-5 pt-4" aria-busy="true" aria-label="Loading profile">
+        <ProfileHeaderSkeleton />
+        <div className="mx-4 grid grid-cols-3 gap-1.5">
+          {Array.from({ length: 6 }, (_, index) => (
             <div key={index} className="skeleton aspect-square rounded-xl" />
           ))}
         </div>
@@ -104,6 +104,7 @@ export function UserProfilePage() {
           <>
             <Button
               size="sm"
+              className="h-11"
               variant={following || requested ? 'secondary' : 'default'}
               disabled={follow.isPending}
               onClick={() =>
@@ -133,13 +134,10 @@ export function UserProfilePage() {
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-black/15 px-3 text-sm font-semibold text-white/90 transition active:scale-[0.97]"
-                >
+                <Button type="button" variant="outline" size="sm" className="h-11">
                   <MoreHorizontal className="size-4" />
                   More
-                </button>
+                </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-52">
                 <DropdownMenuItem

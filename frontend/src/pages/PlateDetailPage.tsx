@@ -71,9 +71,6 @@ function PlateNotes({
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
           {analysis.tags.join(' · ')}
         </p>
-        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-          A guess from the photo, not a review of the meal.
-        </p>
       </div>
     </details>
   );
