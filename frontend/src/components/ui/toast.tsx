@@ -61,19 +61,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[60] mx-auto flex w-full max-w-[31rem] px-4"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-[60] mx-auto flex w-full max-w-[31rem] justify-center px-4"
       >
         {toast ? (
           <div
             key={toast.id}
             role="status"
-            className="animate-toast-in pointer-events-auto flex w-full items-start gap-3 rounded-2xl border border-border/70 bg-card/95 p-3.5 shadow-lift backdrop-blur-xl"
+            className="animate-toast-in pointer-events-auto flex max-w-full items-center gap-2.5 rounded-xl border border-border/70 bg-card py-2.5 pl-2.5 pr-4 text-card-foreground shadow-lift"
           >
             <span
               className={cn(
-                'mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-muted',
+                'grid size-7 shrink-0 place-items-center rounded-full bg-muted',
                 toneStyles[toast.tone ?? 'info'],
               )}
+              aria-hidden="true"
             >
               {toast.tone === 'error' ? (
                 <AlertCircle className="size-4" />
@@ -83,10 +84,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <Info className="size-4" />
               )}
             </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold leading-snug">{toast.message}</p>
+            <div className="min-w-0 wrap-anywhere">
+              <p className="text-[0.9375rem] font-medium leading-5">{toast.message}</p>
               {toast.description ? (
-                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                <p className="mt-0.5 text-sm leading-snug text-muted-foreground">
                   {toast.description}
                 </p>
               ) : null}
