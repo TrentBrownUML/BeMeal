@@ -15,7 +15,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
 import { ApiError } from '@/lib/api';
-import { formatRelativeTime } from '@/lib/utils';
+import { cn, formatRelativeTime } from '@/lib/utils';
 import { useCommentAction, useComments } from './useComments';
 
 function CommentForm({
@@ -162,20 +162,21 @@ function CommentRow({
   }
 
   return (
-    <li className="flex items-start gap-3 border-b border-border/60 py-4 last:border-b-0">
-      <span className="mt-1 shrink-0" aria-hidden>
-        <ProfileAvatar profile={author} size="sm" tone="default" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="-mt-1 flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <Link
-              to={`/u/${author.handle}`}
-              className="rounded-sm text-sm font-semibold [overflow-wrap:anywhere] hover:underline"
-            >
+    <li className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 border-b border-border/60 py-4 last:border-b-0">
+      <div className="col-span-2 -mt-1 flex items-center justify-between gap-2">
+        <Link
+          to={`/u/${author.handle}`}
+          aria-label={mine ? 'Open your profile' : `Open ${author.displayName}’s profile`}
+          className="group flex min-h-11 min-w-0 items-center gap-3 rounded-lg"
+        >
+          <span className="shrink-0" aria-hidden>
+            <ProfileAvatar profile={author} size="sm" tone="default" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold [overflow-wrap:anywhere] group-hover:underline">
               {mine ? 'You' : author.displayName}
-            </Link>
-            <p className="text-xs text-muted-foreground">
+            </span>
+            <span className="block text-xs text-muted-foreground">
               <time
                 dateTime={comment.createdAt}
                 title={new Date(comment.createdAt).toLocaleString()}
@@ -183,55 +184,57 @@ function CommentRow({
                 {formatRelativeTime(comment.createdAt)}
               </time>
               {comment.editedAt ? ' · Edited' : null}
-            </p>
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                ref={menu}
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="-mr-2 shrink-0 text-muted-foreground"
-                aria-label={
-                  mine ? 'Options for your comment' : `Options for ${author.displayName}’s comment`
-                }
-                disabled={action.isPending}
-              >
-                <MoreHorizontal className="size-5" aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              onCloseAutoFocus={(event) => {
-                if (openedAction.current) event.preventDefault();
-                openedAction.current = false;
-              }}
+            </span>
+          </span>
+        </Link>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              ref={menu}
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="-mr-2 shrink-0 text-muted-foreground"
+              aria-label={
+                mine ? 'Options for your comment' : `Options for ${author.displayName}’s comment`
+              }
+              disabled={action.isPending}
             >
-              {mine ? (
-                <DropdownMenuItem onSelect={() => open('edit')}>
-                  <Pencil className="size-4" aria-hidden />
-                  Edit comment
-                </DropdownMenuItem>
-              ) : (
-                <DropdownMenuItem onSelect={() => open('report')}>
-                  <Flag className="size-4" aria-hidden />
-                  Report comment
-                </DropdownMenuItem>
-              )}
-              {mine || plateOwner ? (
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
-                  onSelect={() => open('delete')}
-                >
-                  <Trash2 className="size-4" aria-hidden />
-                  Delete comment
-                </DropdownMenuItem>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+              <MoreHorizontal className="size-5" aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(event) => {
+              if (openedAction.current) event.preventDefault();
+              openedAction.current = false;
+            }}
+          >
+            {mine ? (
+              <DropdownMenuItem onSelect={() => open('edit')}>
+                <Pencil className="size-4" aria-hidden />
+                Edit comment
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem onSelect={() => open('report')}>
+                <Flag className="size-4" aria-hidden />
+                Report comment
+              </DropdownMenuItem>
+            )}
+            {mine || plateOwner ? (
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                onSelect={() => open('delete')}
+              >
+                <Trash2 className="size-4" aria-hidden />
+                Delete comment
+              </DropdownMenuItem>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
 
+      <div className="col-start-2 min-w-0">
         {mode !== 'edit' ? (
           <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">
             {comment.text}
@@ -312,10 +315,12 @@ export function PlateComments({
   mealId,
   viewerId,
   ownerId,
+  className,
 }: {
   mealId: string;
   viewerId: string | undefined;
   ownerId: string;
+  className?: string;
 }) {
   const { hash, key } = useLocation();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -339,7 +344,7 @@ export function PlateComments({
     <section
       id="comments"
       aria-labelledby="comments-heading"
-      className="mx-4 mt-7 min-w-0 border-t border-border/70 pt-4 lg:mx-0"
+      className={cn('mx-4 mt-7 min-w-0 border-t border-border/70 pt-4 lg:mx-0', className)}
     >
       <h2
         ref={heading}

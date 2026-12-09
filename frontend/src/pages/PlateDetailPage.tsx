@@ -7,7 +7,6 @@ import {
   Flag,
   Globe2,
   Heart,
-  House,
   LockKeyhole,
   MoreHorizontal,
   Pencil,
@@ -46,11 +45,20 @@ import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { ApiError } from '@/lib/api';
 import { cn, formatShortDate, formatTime, initialsFromName } from '@/lib/utils';
 
-function PlateNotes({ analysis }: { analysis: MealAnalysis }) {
+function PlateNotes({
+  analysis,
+  onToggle,
+}: {
+  analysis: MealAnalysis;
+  onToggle: (open: boolean) => void;
+}) {
   if (analysis.tags.length === 0) return null;
 
   return (
-    <details className="group mx-4 mt-5 border-t border-border/60 pt-1 lg:mx-0">
+    <details
+      className="group mx-4 mt-5 border-t border-border/60 pt-1 lg:mx-0"
+      onToggle={(event) => onToggle(event.currentTarget.open)}
+    >
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg text-xs font-semibold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [&::-webkit-details-marker]:hidden">
         <Sparkles className="size-3.5 text-primary" aria-hidden />
         What the kitchen saw
@@ -441,6 +449,7 @@ export function PlateDetailPage() {
   const [editing, setEditing] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [captionExpanded, setCaptionExpanded] = useState(false);
+  const [notesExpanded, setNotesExpanded] = useState(false);
   const editorApi = useRef<EditorHandle>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const reportRef = useRef<HTMLDivElement>(null);
@@ -466,6 +475,7 @@ export function PlateDetailPage() {
     setEditing(false);
     setReporting(false);
     setCaptionExpanded(false);
+    setNotesExpanded(false);
   }, [mealId]);
 
   useEffect(() => {
@@ -822,7 +832,9 @@ export function PlateDetailPage() {
               <p className="mt-2 text-xs text-muted-foreground">{formatShortDate(meal.mealDate)}</p>
             </div>
 
-            {meal.analysis ? <PlateNotes analysis={meal.analysis} /> : null}
+            {meal.analysis ? (
+              <PlateNotes key={meal.mealId} analysis={meal.analysis} onToggle={setNotesExpanded} />
+            ) : null}
 
             {editing ? (
               <div ref={editorRef}>
@@ -847,16 +859,12 @@ export function PlateDetailPage() {
             mealId={meal.mealId}
             viewerId={user?.userId}
             ownerId={meal.userId}
+            className={
+              !editing && !reporting && !notesExpanded && meal.analysis?.tags.length
+                ? 'mt-3'
+                : undefined
+            }
           />
-
-          <div className="mt-8 px-4 lg:px-0">
-            <Button asChild variant="ghost" className="w-full justify-center text-muted-foreground">
-              <Link to="/">
-                <House className="size-4" />
-                Back to today’s table
-              </Link>
-            </Button>
-          </div>
         </div>
       </div>
     </div>
